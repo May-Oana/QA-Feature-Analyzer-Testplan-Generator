@@ -72,32 +72,31 @@ Akzeptanzkriterien:
 4. Option "Diesem Gerät für 30 Tage vertrauen" setzt ein sicheres HttpOnly-Token.`
       },
       {
-        id: 'checkout',
-        label: 'Checkout-Flow',
+        id: 'portal-booking',
+        label: 'Teilnehmerportal & Kurse',
         platform: 'Web-App',
-        text: `Feature: E-Commerce Warenkorb & Express-Checkout
+        text: `Feature: Online-Teilnehmerportal – Kursübersicht, Terminkalender & Bescheinigungen
 
 User Story:
-Als Kunde möchte ich Artikel im Warenkorb verwalten, Rabattcodes anwenden und meine Bestellung per Kreditkarte oder PayPal abschließen.
+Als Teilnehmer möchte ich mich im Portal anmelden, meinen Unterrichts- und Prüfungskalender unter Berücksichtigung bundeslandspezifischer sowie rumänischer Feiertage einsehen und Teilnahmebescheinigungen herunterladen.
 
 Akzeptanzkriterien:
-1. Mengenänderungen im Warenkorb aktualisieren Gesamtpreis, MwSt. und Versandkosten in Echtzeit.
-2. Ab 50 € Bestellwert entfallen die Versandkosten (4,99 €).
-3. Gutscheincodes werden auf Gültigkeit, Mindestbestellwert und Ablaufdatum geprüft.
-4. Nach erfolgreicher Zahlung wird eine Bestellbestätigung angezeigt.`
+1. Geschützte Teilnehmerdaten sind nur nach erfolgreicher Authentifizierung abrufbar.
+2. Unterrichtstage schließen gesetzliche Feiertage korrekt aus.
+3. Teilnehmernamen mit rumänischen Sonderzeichen (ă, â, î, ș, ț) werden auf PDF-Zertifikaten korrekt gedruckt.`
       }
     ];
 
     const SAMPLE_URLS = [
       {
+        label: 'Bildungsportal (mein.cbb-online.de)',
+        url: 'https://mein.cbb-online.de/',
+        focus: 'Fokus auf Teilnehmer-Login, Feiertagskalender, Dokumenten-Download & Barrierefreiheit'
+      },
+      {
         label: 'E-Commerce Checkout',
         url: 'https://shop.example.com/checkout/payment?currency=EUR&step=2',
         focus: 'Fokus auf Zahlungsformular-Validierung, Gutscheincode-Logik & Barrierefreiheit'
-      },
-      {
-        label: 'SaaS Login & SSO',
-        url: 'https://app.example.com/auth/login?redirect=%2Fdashboard',
-        focus: 'Fokus auf OAuth/SSO-Weiterleitung, Brute-Force-Schutz & Tastaturbedienbarkeit'
       }
     ];
 
@@ -110,8 +109,8 @@ Akzeptanzkriterien:
 
     const TEST_DEPTHS = [
       { id: 'Smoke / Schnellcheck', label: 'Smoke / Schnellcheck', desc: 'Kernpfade & kritische Blocker' },
-      { id: 'Standard (E2E & Edge Cases)', label: 'Standard (E2E & Edge Cases)', desc: 'Positiv, Negativ, Grenzwerte & UI/UX' },
-      { id: 'Deep Dive (inkl. Security & Accessibility)', label: 'Deep Dive (Security & A11y)', desc: 'Umfassend inkl. OWASP, WCAG & Lokalisierung' }
+      { id: 'Standard (E2E & Edge Cases)', label: 'Standard (E2E & Edge Cases)', desc: 'ISTQB: Äquivalenzklassen, Grenzwerte & L10n' },
+      { id: 'Deep Dive (inkl. Security & Accessibility)', label: 'Deep Dive (Security & A11y)', desc: 'Umfassend inkl. OWASP, WCAG 2.1 AA & Feiertage' }
     ];
 
     const WCAG_PRINCIPLES = [
@@ -134,7 +133,7 @@ Akzeptanzkriterien:
         tag: 'GenAI Test-Agent',
         strengths: 'Erstellt und pflegt komplexe E2E-Tests über natürliche Sprache, Selbstheilung bei UI-Änderungen und Cloud-Browser-Ausführung.',
         useCase: 'Enterprise-Teams mit großen Cross-Browser-Matrizen.',
-        comparison: 'Erfordert komplettes Cloud-Setup – unsere App liefert sofortige Analyse & portablen Code ohne Lock-in.'
+        comparison: 'Erfordert komplettes Cloud-Setup – unsere App liefert sofortige ISTQB-Analyse & portablen Code ohne Lock-in.'
       },
       {
         name: 'Shiplight AI',
@@ -171,7 +170,7 @@ Akzeptanzkriterien:
       const [imageData, setImageData] = useState(null);
       const [isDragging, setIsDragging] = useState(false);
 
-      const [featureUrl, setFeatureUrl] = useState('https://shop.example.com/checkout/payment?currency=EUR&step=2');
+      const [featureUrl, setFeatureUrl] = useState('https://mein.cbb-online.de/');
       const [urlFocus, setUrlFocus] = useState('');
       const [urlHtmlSnippet, setUrlHtmlSnippet] = useState('');
       const [showUrlSnippetField, setShowUrlSnippetField] = useState(false);
@@ -258,191 +257,253 @@ Akzeptanzkriterien:
         }
       };
 
-      // Kontextsensitiver Sofort-Generator (erkennt CSV/Datei-Import, Login, Checkout + rumänische Diakritika & Feiertage)
+      // Echte ISTQB-Testdesign-Engine (Äquivalenzklassen, BVA-Grenzwerte, Zustandsübergänge, Domain-Extraktion, DE/RO Feiertage & Diakritika)
       const buildSmartPlan = (parsedUrlInfo) => {
         const rawInput =
           inputMode === 'url'
-            ? `${parsedUrlInfo.fullUrl} ${urlFocus}`
+            ? `${parsedUrlInfo.fullUrl} ${urlFocus} ${urlHtmlSnippet}`
             : inputMode === 'screenshot'
             ? `${imageData?.name || 'UI-Screenshot'} ${featureText}`.trim()
             : featureText.trim();
 
         const lower = rawInput.toLowerCase();
         const isCsvOrUpload = /csv|import|upload|datei|file|5\s*mb|5\s*mega|excel|trennzeichen/.test(lower);
-        const isLogin = /login|auth|2fa|passwort|anmeld|sso|token/.test(lower);
+        const isPortalOrEdu = /cbb|mein\.|portal|teilnehmer|kurs|bildung|bescheinigung|kalender|student|lern/.test(lower);
+        const isLogin = /login|auth|2fa|passwort|anmeld|sso|token|mein\./.test(lower);
         const isCheckout = /checkout|warenkorb|cart|pay|zahl|gutschein|rabatt|bestell/.test(lower);
+
+        // Dynamische Extraktion von Zahlen/Grenzwerten aus dem Input (z. B. "5 MB", "25 MB", "30 Tage", "255")
+        const sizeMatch = rawInput.match(/(\d+)\s*(mb|mega|gb|kb)/i);
+        const maxSizeNum = sizeMatch ? parseInt(sizeMatch[1], 10) : 5;
+        const maxSizeUnit = sizeMatch ? sizeMatch[2].toUpperCase().replace('MEGA', 'MB') : 'MB';
+        const exactBytes = maxSizeUnit === 'MB' ? maxSizeNum * 1024 * 1024 : maxSizeNum * 1024;
 
         const detectedTitle =
           inputMode === 'url'
-            ? `Web-Feature Audit: ${parsedUrlInfo.hostname}${parsedUrlInfo.pathname}`
+            ? `ISTQB Testplan: ${parsedUrlInfo.hostname}${parsedUrlInfo.pathname === '/' ? '' : parsedUrlInfo.pathname}`
             : rawInput.split('\n')[0].replace(/^Feature:\s*/i, '').slice(0, 72) || 'Software-Feature Testplan';
 
         const targetUrlForCode = inputMode === 'url' ? parsedUrlInfo.fullUrl : 'https://app.example.com/feature';
 
-        const specificCsvCases = isCsvOrUpload
-          ? [
-              {
-                id: 'TC-013',
-                title: 'CSV-Dateigröße Grenzwert (BVA): Exakt 5,00 MB vs. 5,01 MB',
-                category: 'Edge Case',
-                preconditions: 'CSV-Import-Dialog ist geöffnet; zwei Testdateien (5.242.880 Bytes und 5.242.881 Bytes) liegen bereit.',
-                steps: [
-                  'CSV-Datei mit exakt 5,00 MB (5.242.880 Bytes) auswählen und Import starten.',
-                  'Anschließend CSV-Datei mit 5,01 MB (oder > 5 MB) auswählen und Import starten.'
-                ],
-                expectedResult: 'Die 5,00-MB-Datei wird akzeptiert und verarbeitet; die Datei > 5 MB wird mit präziser Größen-Fehlermeldung abgelehnt.',
-                priority: 'Hoch'
-              },
-              {
-                id: 'TC-014',
-                title: 'CSV-Format & Encoding: UTF-8 mit BOM vs. ohne BOM, Semikolon/Komma & CSV-Injection',
-                category: 'Negative',
-                preconditions: 'Testdateien mit unterschiedlichen Trennzeichen (;, ,), UTF-8 BOM sowie Formel-Injection (=SUM(1+1)) vorbereitet.',
-                steps: [
-                  'UTF-8-CSV mit rumänischen Sonderzeichen (ă, â, î, ș, ț) mit und ohne BOM importieren.',
-                  'CSV mit Anführungszeichen, Zeilenumbrüchen innerhalb von Zellen sowie Zellen beginnend mit =, +, -, @ importieren.'
-                ],
-                expectedResult: 'Umlaute und rumänische Diakritika bleiben erhalten; Formel-Präfixe (=, +, -, @) werden beim Re-Export entschärft (keine CSV/Formula-Injection).',
-                priority: 'Hoch'
-              }
-            ]
-          : [];
+        const domainCases = [];
+
+        if (isCsvOrUpload) {
+          domainCases.push(
+            {
+              id: 'TC-013',
+              title: `[BVA-Grenzwertanalyse] Dateigröße: Exakt ${maxSizeNum} ${maxSizeUnit} (${exactBytes.toLocaleString('de-DE')} Bytes) vs. +1 Byte`,
+              category: 'Edge Case',
+              preconditions: `Upload-Dialog geöffnet; Testdateien mit 0 Bytes, ${exactBytes.toLocaleString('de-DE')} Bytes (max) und ${(exactBytes + 1).toLocaleString('de-DE')} Bytes (max + 1) liegen bereit.`,
+              steps: [
+                `1. Leere Datei (0 Bytes) hochladen -> Erwartung: Ablehnung mit Hinweis auf leere Datei.`,
+                `2. Datei mit exakt ${maxSizeNum},00 ${maxSizeUnit} (${exactBytes.toLocaleString('de-DE')} Bytes) hochladen -> Erwartung: Akzeptiert.`,
+                `3. Datei mit ${(exactBytes + 1).toLocaleString('de-DE')} Bytes (${maxSizeNum} ${maxSizeUnit} + 1 Byte) hochladen -> Erwartung: Ablehnung vor Server-Überlastung.`
+              ],
+              expectedResult: `Exakte Grenzwert-Einhaltung (${maxSizeNum} ${maxSizeUnit} zulässig, +1 Byte wird mit HTTP 413 / klarer UI-Meldung blockiert).`,
+              priority: 'Hoch'
+            },
+            {
+              id: 'TC-014',
+              title: '[Äquivalenzklassen & Security] CSV-Trennzeichen (;, ,), UTF-8 BOM & Formel-Injection (=, +, -, @)',
+              category: 'Negative',
+              preconditions: 'CSV-Dateien mit unterschiedlichen Trennzeichen, UTF-8 BOM sowie Formel-Injection-Zellen (=CMD|\' /C calc\'!A0) vorbereitet.',
+              steps: [
+                'UTF-8-CSV mit rumänischen Diakritika (ă, â, î, ș, ț) sowohl mit BOM als auch ohne BOM importieren.',
+                'CSV mit Zeilenumbrüchen in Anführungszeichen und Formel-Präfixen (=, +, -, @) importieren und anschließend wieder exportieren.'
+              ],
+              expectedResult: 'Rumänische Diakritika bleiben verlustfrei erhalten; Formel-Präfixe werden beim Export durch Hochkomma entschärft (kein CSV-Injection-Risiko).',
+              priority: 'Hoch'
+            }
+          );
+        }
+
+        if (isPortalOrEdu) {
+          domainCases.push(
+            {
+              id: isCsvOrUpload ? 'TC-015' : 'TC-013',
+              title: '[DSGVO & IDOR-Security] Teilnehmer-Isolation im Portal (Horizontale Rechteausweitung)',
+              category: 'Negative',
+              preconditions: 'Zwei getrennte Teilnehmer-Accounts (Teilnehmer A und Teilnehmer B) existieren im Portal.',
+              steps: [
+                'Als Teilnehmer A einloggen und URL/ID eines eigenen Kurses oder PDF-Dokuments (z. B. /bescheinigung/1042) kopieren.',
+                'Als Teilnehmer B einloggen und dieselbe URL bzw. ID direkt im Browser oder per API aufrufen.'
+              ],
+              expectedResult: 'Zugriff auf fremde Teilnehmerdaten oder Bescheinigungen wird strikt mit HTTP 403 Forbidden blockiert (DSGVO Art. 32).',
+              priority: 'Hoch'
+            },
+            {
+              id: isCsvOrUpload ? 'TC-016' : 'TC-014',
+              title: '[PDF-Export & L10n] Rumänische Diakritika (ă, â, î, ș, ț) auf Teilnahmebescheinigungen',
+              category: 'UI/UX',
+              preconditions: 'Teilnehmerprofil enthält Namen und Geburtsort mit rumänischen Sonderzeichen (z. B. "Ștefănescu, Constanța, Târgu Mureș").',
+              steps: [
+                'Teilnahmebescheinigung / Zertifikat im Portal als PDF generieren und herunterladen.',
+                'PDF in Adobe Reader und Browser-PDF-Viewer öffnen und eingebettete Schriftarten prüfen.'
+              ],
+              expectedResult: 'Alle rumänischen Diakritika (insbesondere ș und ț mit Komma unter dem Buchstaben) werden gestochen scharf ohne Ersatzkästchen (□) gedruckt.',
+              priority: 'Hoch'
+            }
+          );
+        }
 
         const allManualCases = [
           {
             id: 'TC-001',
-            title: 'Happy Path: Erfolgreiche Standard-Ausführung mit gültigen Daten',
+            title: '[Äquivalenzklasse Gültig] Happy Path: Standard-Ablauf mit gültigen Eingabedaten',
             category: 'Positive',
-            preconditions: `Anwendung ist auf ${selectedPlatform} geöffnet; gültige Testdaten liegen bereit.`,
-            steps: ['Feature öffnen und alle Pflichtfelder / Dateien mit gültigen Standardwerten übergeben.', 'Primäre Aktions-Schaltfläche klicken.', 'Rückmeldung, Verarbeitungsstatus und gespeicherten Zustand prüfen.'],
-            expectedResult: 'Aktion wird fehlerfrei abgeschlossen, Daten werden korrekt gespeichert und eine klare Erfolgsbestätigung erscheint.',
+            preconditions: `System ist auf ${selectedPlatform} erreichbar; gültiger Testdatensatz liegt vor.`,
+            steps: [
+              'Zielseite / Feature öffnen und alle Pflichtfelder mit gültigen Standardwerten befüllen.',
+              'Primäre Aktion (Speichern / Senden / Importieren) auslösen.',
+              'UI-Rückmeldung, persistierten Datensatz und Folgezustand prüfen.'
+            ],
+            expectedResult: 'Vorgang wird ohne Fehler abgeschlossen; Daten sind konsistent gespeichert und eine eindeutige Bestätigung wird angezeigt.',
             priority: 'Hoch'
           },
           {
             id: 'TC-002',
-            title: 'Lokalisierung (RO): Rumänische Diakritika (ă, â, î, ș, ț) in Eingabe, Import & Speicherung',
+            title: '[Lokalisierung RO / UTF-8] Rumänische Schreibweise & Diakritika (ă, â, î, ș, ț vs. ş, ţ)',
             category: 'Edge Case',
-            preconditions: 'Formular, CSV-Import oder Eingabemaske ist geöffnet.',
+            preconditions: 'Eingabefelder, Suche, Import-Schnittstelle und Datenbank-Anbindung sind aktiv.',
             steps: [
-              'Rumänische Testdaten mit allen Diakritika eingeben bzw. importieren: "Ștefan Cel Mare, Strada Împăratului Traian nr. 45, Brașov, Constanța, București, Târgu Mureș".',
-              'Vorgang absenden und gespeicherten Datensatz in UI, Datenbank/API-Antwort und Export prüfen.',
-              'Zusätzlich Eingabe mit veralteten Cedilla-Zeichen (ş, ţ) testen.'
+              'Vollständigen rumänischen Teststring mit allen Diakritika eingeben: "Ștefan cel Mare, Str. Împăratului Traian nr. 45, Brașov, Constanța, București, Ploiești, Târgu Mureș".',
+              'Datensatz speichern, Seite neu laden und über die Suchfunktion nach "Ștefan" sowie "Stefan" suchen.',
+              'Zusätzlich ältere Cedilla-Varianten (ş, ţ) testen.'
             ],
-            expectedResult: 'Alle rumänischen Sonderzeichen (ă, â, î, ș, ț) werden ohne Fragezeichen (?), Mojibake-Fehler (Ã, Å) oder Abschneiden gespeichert und korrekt dargestellt.',
+            expectedResult: 'Kein Zeichenverlust, keine Fragezeichen (?) oder Mojibake-Artefakte (Ã, Å); sowohl UI als auch API/Export geben exakt "ă, â, î, ș, ț" aus.',
             priority: 'Hoch'
           },
           {
             id: 'TC-003',
-            title: 'Kalender & Feiertage (DE & Rumänien): Datums-, Frist- & Lieferlogik an Feiertagen',
+            title: '[Entscheidungstabelle Kalender] Gesetzliche Feiertage Deutschland & Rumänien (inkl. 24.01., Ostern & 01.12.)',
             category: 'Edge Case',
-            preconditions: 'Datumsauswahl, CSV-Datumsspalte, Terminplanung oder Versand-/Fristberechnung ist aktiv.',
+            preconditions: 'Datumsauswahl, Fristberechnung, Kurs-/Terminplanung oder CSV-Datumsspalte ist geöffnet.',
             steps: [
-              'Datum auf einen deutschen gesetzlichen Feiertag setzen (z. B. 03.10. Tag der Deutschen Einheit, 25./26.12.).',
-              'Datum auf einen rumänischen gesetzlichen Feiertag setzen (z. B. 24.01. Unirea Principatelor, Orthodoxer Karfreitag/Ostermontag, 01.06. Kindertag, 15.08. Mariä Himmelfahrt, 30.11. Sf. Andrei, 01.12. Ziua Națională a României).',
-              'Berechnung von Werktagen, Lieferterminen, Zuschlägen oder Sperrzeiten prüfen.'
+              'Datum auf deutsche gesetzliche Feiertage setzen (01.01., Karfreitag, Ostermontag, 01.05., 03.10. Tag der Deutschen Einheit, 25./26.12.).',
+              'Datum auf rumänische gesetzliche Feiertage setzen (24.01. Unirea Principatelor, Orthodoxer Karfreitag/Ostermontag, 01.06. Ziua Copilului, 15.08. Adormirea Maicii Domnului, 30.11. Sfântul Andrei, 01.12. Ziua Națională a României).',
+              'Berechnung von Werktagen, Lieferfristen, Terminbuchungen und Zuschlägen überprüfen.'
             ],
-            expectedResult: 'Gesetzliche Feiertage (DE und/oder RO je nach Ländereinstellung) werden korrekt als arbeitsfreie Tage erkannt; Fristen und Liefertermine verschieben sich automatisch auf den nächsten Werktag.',
+            expectedResult: 'Feiertage beider Länder werden gemäß Länder-/Mandantenprofil korrekt als arbeitsfreie Tage erkannt; Fristen verschieben sich automatisch auf den nächsten gültigen Werktag.',
             priority: 'Hoch'
           },
           {
             id: 'TC-004',
-            title: 'Zeitzonen & Tageswechsel: Mitternachtsgrenze (CET/CEST vs. EET/EEST)',
+            title: '[Grenzwertanalyse Zeit] Zeitzonenversatz CET/CEST (DE) vs. EET/EEST (RO) um Mitternacht',
             category: 'Edge Case',
-            preconditions: 'Systemzeit oder Test-Account auf Zeitzone Europe/Berlin bzw. Europe/Bucharest konfiguriert.',
+            preconditions: 'Test-Client auf Europe/Berlin (UTC+1/+2) und Server/Referenz auf Europe/Bucharest (UTC+2/+3).',
             steps: [
-              'Aktion kurz vor Mitternacht (23:59 Uhr EET / 22:59 Uhr CET) ausführen.',
-              'Gültigkeit von zeitbasierten Codes, Gutscheinen oder Buchungsdaten um 00:01 Uhr prüfen.'
+              'Transaktion oder Buchung zwischen 23:00 Uhr und 23:59 Uhr deutscher Zeit (entspricht 00:00–00:59 Uhr in Rumänien) ausführen.',
+              'Gespeichertes Buchungsdatum und Fristende prüfen.'
             ],
-            expectedResult: 'Kein Off-by-One-Datumsfehler durch Zeitzonenversatz (+1 Stunde in Rumänien gegenüber Deutschland).',
+            expectedResult: 'Einheitliche UTC-Speicherung im Backend verhindert Off-by-One-Tagesverschiebungen zwischen Deutschland und Rumänien.',
             priority: 'Mittel'
           },
           {
             id: 'TC-005',
-            title: 'Negativtest: Pflichtfelder leer lassen / fehlende Pflichtspalten',
+            title: '[Äquivalenzklasse Ungültig] Pflichtfelder leer / nur Leerzeichen (Whitespace-Trimming)',
             category: 'Negative',
-            preconditions: 'Nutzer befindet sich im aktiven Formular oder Import-Dialog.',
-            steps: ['Pflichtfelder leer lassen bzw. unvollständige Daten übermitteln.', 'Absenden / Import starten klicken.'],
-            expectedResult: 'Verarbeitung wird blockiert; jedes fehlende Pflichtfeld erhält eine präzise, verständliche Fehlermeldung.',
+            preconditions: 'Aktives Formular oder Eingabemaske.',
+            steps: [
+              'Alle Pflichtfelder leer lassen bzw. nur mit Leerzeichen ("   ") füllen.',
+              'Formular absenden.'
+            ],
+            expectedResult: 'Client- und serverseitige Validierung blockieren das Absenden und markieren jedes betroffene Pflichtfeld barrierefrei.',
             priority: 'Hoch'
           },
           {
             id: 'TC-006',
-            title: 'Negativtest: Ungültige Formate (E-Mail, Datum 31.02., falsche Dateiendung)',
+            title: '[Äquivalenzklasse Ungültig] Ungültige Datums-, E-Mail- und Zahlenformate',
             category: 'Negative',
-            preconditions: 'Eingabefelder oder Upload-Komponente sind bereit.',
-            steps: ['Ungültige Werte ("test@", Datum "31.02.2026", negative Zahlen "-10" oder umbenannte .exe-Datei) übermitteln.', 'Speichern/Import auslösen.'],
-            expectedResult: 'Client- und serverseitige Validierung lehnen die ungültigen Werte mit klaren Hinweisen ab.',
+            preconditions: 'Eingabefelder sind bereit.',
+            steps: [
+              'Ungültige Werte eingeben: Datum "31.02.2026" & "29.02.2025" (kein Schaltjahr), E-Mail "user@domain", negative Beträge "-50".',
+              'Speichern auslösen.'
+            ],
+            expectedResult: 'Alle ungültigen Formate werden abgewiesen; kein ungefangener Server-Fehler (HTTP 500).',
             priority: 'Hoch'
           },
           {
             id: 'TC-007',
-            title: 'Grenzwertanalyse (BVA): Minimum- & Maximum-Zeichenlängen bei Mehrbyte-UTF-8',
+            title: '[BVA-Grenzwertanalyse] Zeichenlängen (Min=1, Max=255, Max+1=256) mit 2-Byte-UTF-8-Zeichen',
             category: 'Edge Case',
-            preconditions: 'Text- und Zahlenfelder sind aktiv.',
+            preconditions: 'Textfelder sind aktiv.',
             steps: [
-              'Exakt 1 Zeichen (Minimum) sowie exakt maximale Zeichenanzahl (z. B. 255 Zeichen inkl. rumänischer Diakritika wie "ș/ț", die in UTF-8 2 Bytes belegen) eingeben.',
-              'Maximalwert + 1 Zeichen eingeben.'
+              'Exakt 1 Zeichen eingeben (Untergrenze).',
+              'Exakt 255 rumänische Zeichen ("ș" / "ț" – jeweils 2 Bytes in UTF-8 = 510 Bytes) eingeben.',
+              '256 Zeichen (Obergrenze + 1) eingeben.'
             ],
-            expectedResult: 'Gültige Grenzwerte werden akzeptiert (kein Byte-Limit-Absturz bei UTF-8); Überschreitungen werden sauber abgefangen.',
+            expectedResult: '255 Mehrbyte-Zeichen werden ohne Datenbank-Truncation (VARCHAR-Byte-Fehler) gespeichert; das 256. Zeichen wird sauber begrenzt.',
             priority: 'Mittel'
           },
           {
             id: 'TC-008',
-            title: 'Security-Check: XSS-Payload & SQL-Injection-Zeichen',
+            title: '[OWASP Security] Cross-Site Scripting (XSS) & SQL-Injection-Resilienz',
             category: 'Negative',
-            preconditions: 'Testumgebung bereit.',
+            preconditions: 'Testumgebung geöffnet.',
             steps: [
-              'Harmlosen Test-Payload (<script>alert(1)<\/script> sowie \'; DROP TABLE users;--) in Textfelder oder CSV-Zellen eingeben.',
-              'Gespeicherte Ausgabe in der UI prüfen.'
+              'Harmlose Test-Payloads (<script>alert(1)<\/script>, "><img src=x onerror=alert(1)>, \' OR 1=1 --) in Textfelder einfügen.',
+              'Gespeicherte Ansicht und Detailseite aufrufen.'
             ],
-            expectedResult: 'Scripts werden nicht ausgeführt, sondern sicher maskiert/escaped; keine Datenbankfehler.',
+            expectedResult: 'Payloads werden HTML-escaped als reiner Text dargestellt und niemals als Code ausgeführt.',
             priority: 'Hoch'
           },
           {
             id: 'TC-009',
-            title: 'Security-Check: Direktzugriff ohne gültige Session / Berechtigung',
+            title: '[OWASP Auth/Session] Direktaufruf geschützter Routen & abgelaufene Session',
             category: 'Negative',
-            preconditions: 'Nutzer ist ausgeloggt oder hat nur Leserechte.',
-            steps: ['Ziel-URL direkt im Inkognito-Fenster aufrufen.', 'API-Endpunkt ohne Auth-Token ansprechen.'],
-            expectedResult: 'Unautorisierter Zugriff wird mit HTTP 401/403 oder Redirect zur Login-Seite blockiert.',
+            preconditions: 'Nutzer ist nicht angemeldet oder Session-Cookie wurde gelöscht.',
+            steps: [
+              'Geschützte Ziel-URL direkt im privaten/Inkognito-Browserfenster öffnen.',
+              'API-Endpunkt ohne gültiges Bearer-/Session-Token aufrufen.'
+            ],
+            expectedResult: 'Sofortige Weiterleitung zur Login-Seite bzw. HTTP 401/403 ohne Preisgabe sensibler Daten.',
             priority: 'Hoch'
           },
           {
             id: 'TC-010',
-            title: 'Doppelklick & Netzwerkverzögerung (Slow 3G)',
+            title: '[Zustandsübergang] Doppelklick-Schutz (Idempotenz) & Slow-3G-Netzwerk',
             category: 'Edge Case',
-            preconditions: 'Browser DevTools Network-Throttling auf "Slow 3G" gestellt.',
-            steps: ['Formular/Upload ausfüllen und den Senden-Button dreimal schnell hintereinander klicken.'],
-            expectedResult: 'Button wird während des Requests deaktiviert (Loading-State); es wird genau ein Datensatz/Import ausgelöst.',
+            preconditions: 'Browser DevTools Network-Throttling auf "Slow 3G".',
+            steps: [
+              'Formular ausfüllen und den Absenden-Button dreimal innerhalb von 500 ms anklicken.'
+            ],
+            expectedResult: 'Button wechselt sofort in den Disabled-/Loading-Zustand; es wird exakt eine Transaktion erzeugt.',
             priority: 'Mittel'
           },
           {
             id: 'TC-011',
-            title: 'Responsive UI/UX: Mobile-Ansicht (375px) & Textumbruch bei langen Wörtern',
+            title: '[Responsive UI/UX] Mobile Viewport (375px) & Textexpansion (DE/RO +30% Länge)',
             category: 'UI/UX',
-            preconditions: 'Viewport auf 375x812 (iPhone) eingestellt.',
-            steps: ['Gesamten Flow mobil durchlaufen.', 'Darstellung von langen deutschen und rumänischen Labels/Buttons prüfen.'],
-            expectedResult: 'Kein horizontales Scrollen, keine abgeschnittenen Buttons und alle Elemente sind gut antippbar.',
+            preconditions: 'Viewport auf 375x812 (Mobile) eingestellt.',
+            steps: [
+              'Alle Schritte des Flows mobil durchlaufen.',
+              'Prüfen, ob längere deutsche und rumänische Beschriftungen Buttons oder Tabellen sprengen.'
+            ],
+            expectedResult: 'Kein horizontales Scrollen (overflow-x), alle Touch-Ziele sind mindestens 44x44px groß.',
             priority: 'Mittel'
           },
           {
             id: 'TC-012',
-            title: 'Browser-Navigation: Zurück-Button & Seite neu laden (F5)',
+            title: '[Zustandsübergang] Browser-Zurück-Button & Page-Reload (F5) nach Absenden',
             category: 'UI/UX',
-            preconditions: 'Aktion wurde gerade ausgeführt.',
-            steps: ['Seite neu laden (F5) und anschließend den Browser-Zurück-Button klicken.'],
-            expectedResult: 'Konsistenter Zustand ohne doppelte Formularübermittlung ("Confirm Form Resubmission").',
+            preconditions: 'Aktion wurde erfolgreich abgeschlossen.',
+            steps: [
+              'F5 (Seite neu laden) drücken und anschließend den Browser-Zurück-Button betätigen.'
+            ],
+            expectedResult: 'Post/Redirect/Get-Pattern verhindert doppeltes Absenden von Formularen.',
             priority: 'Niedrig'
           },
-          ...specificCsvCases
+          ...domainCases
         ];
 
         return {
           featureTitle: detectedTitle,
-          summary: `Strukturierte QA- & Testarchitektur-Analyse für "${detectedTitle}" auf Plattform "${selectedPlatform}" (${selectedDepth}) – inklusive UTF-8/Diakritika-Prüfung (Rumänisch) und Feiertagskalender (DE & RO).`,
+          summary: `ISTQB-basierte QA-Analyse für "${detectedTitle}" (${selectedPlatform}, ${selectedDepth}) – abgeleitet aus Äquivalenzklassen, Grenzwertanalyse (BVA), Zustandsübergängen, UTF-8/Diakritika (Rumänisch) und Feiertagskalendern (DE & RO).`,
           urlAnalysis: {
             isUrlAnalyzed: inputMode === 'url',
-            detectedFlowType: isCsvOrUpload
+            detectedFlowType: isPortalOrEdu
+              ? 'Teilnehmer- & Bildungsportal (Auth, Kalender & Dokumente)'
+              : isCsvOrUpload
               ? 'Datei-Upload & Datenimport-Flow'
               : isLogin
               ? 'Authentifizierung & Session-Flow'
@@ -451,62 +512,60 @@ Akzeptanzkriterien:
               : 'Interaktiver Web-User-Flow',
             urlStructureInsights:
               inputMode === 'url'
-                ? `Analysierter Endpunkt ${parsedUrlInfo.fullUrl} (Pfad: ${parsedUrlInfo.pathname}, Parameter: ${parsedUrlInfo.queryParams.join(', ') || 'keine'}).`
+                ? `Analysierter Endpunkt ${parsedUrlInfo.fullUrl} (Host: ${parsedUrlInfo.hostname}, Pfad: ${parsedUrlInfo.pathname}, Parameter: ${parsedUrlInfo.queryParams.join(', ') || 'keine'}).`
                 : 'Nicht zutreffend (Text-/Screenshot-Modus)',
             securityAndStandardsChecks:
               inputMode === 'url'
                 ? [
-                    'HTTPS-Erzwingung & sichere Cookie-Flags (HttpOnly, Secure, SameSite)',
-                    'Validierung aller URL-Query-Parameter gegen XSS & Open Redirect',
-                    'CSRF-Schutz bei zustandsändernden Formular- und API-Requests',
-                    'Sauberes Fehlerhandling bei HTTP 4xx/5xx & Browser-Zurück-Navigation'
+                    'HTTPS/TLS-Erzwingung, HSTS-Header & sichere Session-Cookies (HttpOnly, Secure, SameSite)',
+                    'Schutz vor IDOR (unbefugtem Zugriff auf fremde Benutzer-/Kurs-IDs) & Open Redirect',
+                    'CSRF-Token-Prüfung bei allen zustandsändernden POST/PUT/DELETE-Requests',
+                    'Barrierefreiheit nach WCAG 2.1 AA / BFSG & sauberes HTTP-4xx/5xx-Fehlerhandling'
                   ]
                 : []
           },
-          detectedComponents: isCsvOrUpload
-            ? ['Datei-Upload-Dropzone & Dateigrößenprüfung (5 MB Limit)', 'UTF-8 CSV-Parser (rumänische Diakritika ă, â, î, ș, ț)', 'Datums- & Feiertagskalender-Validator (DE & Rumänien)', 'Vorschau- & Fehlerprotokoll-Tabelle', 'Import-Bestätigung & Rollback-Mechanismus']
-            : isLogin
-            ? ['E-Mail-/Benutzername-Feld (UTF-8 / Diakritika)', 'Passwort-Feld mit Maskierung', '2FA-Code-Eingabe & TOTP-Zeitfenster', 'Submit-Button & Fehlermeldungs-Banner', 'Session- & Token-Verwaltung']
-            : isCheckout
-            ? ['Warenkorb-Positionsliste & Mengensteuerung', 'Gutschein-/Rabattcode-Eingabe', 'Preis-, MwSt.- & Versandkosten-Berechnung', 'Liefertermin- & Feiertags-Kalender (DE / RO)', 'Zahlungsarten-Auswahl & Bestellabschluss']
-            : ['Primäres Eingabeformular (inkl. rumänische Sonderzeichen ă, â, î, ș, ț)', 'Interaktive Buttons & Statusanzeigen', 'Datums- & Feiertagslogik (DE & Rumänien)', 'Fehlermeldungs-Feedback & Validierung', 'Responsive Layout-Container'],
-          riskLevel: isCsvOrUpload || isLogin || isCheckout ? 'Hoch' : 'Mittel',
+          detectedComponents: isPortalOrEdu
+            ? ['Teilnehmer-Login & Session-Steuerung', 'Kurs- & Feiertagskalender (DE & RO)', 'Dokumenten- & Zertifikats-Generator (UTF-8 PDF)', 'Profil- & Stammdatenmaske (Diakritika ă, â, î, ș, ț)', 'Responsive Portal-Navigation']
+            : isCsvOrUpload
+            ? [`Datei-Upload-Dropzone & Größenlimit (${maxSizeNum} ${maxSizeUnit})`, 'UTF-8 CSV-Parser (rumänische Diakritika ă, â, î, ș, ț)', 'Datums- & Feiertagskalender-Validator (DE & Rumänien)', 'Vorschau- & Fehlerprotokoll-Tabelle', 'Import-Bestätigung & Rollback-Mechanismus']
+            : ['Primäres Eingabeformular (inkl. rumänische Diakritika ă, â, î, ș, ț)', 'Validierungs- & Fehler-Feedback-Komponente', 'Datums- & Feiertagslogik (DE & Rumänien)', 'Status- & Ladeanzeigen (Idempotenz)', 'Responsive Layout-Container'],
+          riskLevel: isCsvOrUpload || isPortalOrEdu || isLogin || isCheckout ? 'Hoch' : 'Mittel',
           riskRationale:
-            'Hohe Anforderungen an Datenintegrität (UTF-8 / rumänische Diakritika ș/ț), korrekte Feiertagsberechnung (DE & Rumänien), Dateigrößen-/Grenzwertvalidierung sowie Schutz vor fehlerhaften Eingaben.',
+            'Kritische Schwerpunkte liegen auf Datenschutz/Zugriffskontrolle, verlustfreier UTF-8-Verarbeitung rumänischer Sonderzeichen (ș/ț), korrekter Feiertagslogik (DE & Rumänien) sowie exakten Grenzwerten.',
           edgeCases: [
-            { title: 'Rumänische Diakritika & UTF-8 Kodierung (ă, â, î, ș, ț)', description: 'Eingabe/Import von rumänischen Namen und Städten mit Komma-Unterzeichen (ș, ț) vs. veralteten Cedilla-Zeichen (ş, ţ) in UI, CSV-Parser, Datenbank und PDF-Export.', severity: 'Hoch' },
-            { title: 'Nationale & Rumänische Feiertage (Kalender- & Lieferlogik)', description: 'Verhalten an deutschen Feiertagen sowie rumänischen Feiertagen (z. B. 24. Jan., Orthodoxes Ostern, 01.06., 15.08., 30.11., 01.12. Ziua Națională, 25./26. Dez.) bei Fristen und Arbeitstagen.', severity: 'Hoch' },
-            { title: 'Zeitzonenwechsel (CET/CEST vs. EET/EEST) & Sommerzeit', description: 'Grenzberechnungen um Mitternacht (23:59 -> 00:00 Uhr) zwischen Deutschland (UTC+1/+2) und Rumänien (UTC+2/+3).', severity: 'Hoch' },
-            { title: 'Grenzwerte (5 MB Limit / 255 UTF-8 Zeichen) & Security-Payloads', description: 'Prüfung auf exakte Byte-Grenzen, XSS-Payloads sowie CSV-Formel-Injection (=, +, -, @).', severity: 'Hoch' },
-            { title: 'Doppelklick & parallele Requests (Race Condition)', description: 'Mehrfaches schnelles Klicken auf Senden/Importieren darf keine doppelten Datensätze erzeugen.', severity: 'Mittel' },
-            { title: 'Mobile Viewport (320px/375px) & 400% Browser-Zoom', description: 'Keine abgeschnittenen Texte (insb. längere deutsche oder rumänische Übersetzungen) und kein horizontales Scrollen.', severity: 'Mittel' }
+            { title: 'Rumänische Schreibweise & Diakritika (ă, â, î, ș, ț vs. ş, ţ)', description: 'Verlustfreie Speicherung, Suche und PDF/CSV-Ausgabe von rumänischen Namen und Orten mit Komma-Unterzeichen (ș, ț) ohne Mojibake oder Byte-Truncation.', severity: 'Hoch' },
+            { title: 'Gesetzliche Feiertage Deutschland & Rumänien (inkl. 24.01., Ostern, 01.12.)', description: 'Korrekte Behandlung arbeitsfreier Tage bei Fristen, Terminplänen und Lieferdaten in DE und RO.', severity: 'Hoch' },
+            { title: `Grenzwertanalyse (BVA): ${maxSizeNum} ${maxSizeUnit} Dateigröße & 255 UTF-8 Zeichen`, description: 'Prüfung an den exakten Grenzen (min-1, min, max, max+1) inklusive Mehrbyte-UTF-8-Zeichen.', severity: 'Hoch' },
+            { title: 'Zeitzonenversatz CET/CEST vs. EET/EEST um Mitternacht', description: 'Vermeidung von Off-by-One-Datumsfehlern zwischen Deutschland und Rumänien.', severity: 'Mittel' },
+            { title: 'OWASP Security: XSS, CSV-Formel-Injection & IDOR-Zugriffsschutz', description: 'Absicherung gegen Script-Einschleusung, Excel-Formeln (=, +, -, @) und unbefugten Zugriff auf fremde Datensätze.', severity: 'Hoch' },
+            { title: 'Doppelklick-Idempotenz & Slow-3G-Verhalten', description: 'Verhinderung doppelter Buchungen oder Importe bei langsamer Mobilfunkverbindung.', severity: 'Mittel' }
           ],
           openQuestionsForProduct: [
-            'Welche Feiertagskalender (Deutschland nach Bundesland, Rumänien inkl. orthodoxem Osterkalender) müssen bei Termin-, Frist- oder Import-Berechnungen berücksichtigt werden?',
-            'Unterstützen Datenbank, CSV-Parser und Exporte vollständig UTF-8 für rumänische Diakritika (ș/ț mit Komma unter dem Buchstaben)?',
-            'Soll bei einem Teilfehler im CSV-Import (z. B. Zeile 45 von 500 ungültig) ein kompletter Rollback erfolgen oder ein Teil-Import mit Fehlerbericht?',
-            'Wie soll das System bei einem Backend-Timeout (HTTP 503) oder Netzwerkabbruch reagieren?'
+            'Welche Feiertagskalender (Deutschland nach Bundesland, Rumänien inkl. orthodoxem Osterkalender) sind für die Termin- und Fristberechnung maßgeblich?',
+            'Verwenden alle Schnittstellen (Frontend, API, Datenbank, PDF-Generator) durchgängig UTF-8 mit Unterstützung für rumänische Komma-Diakritika (ș/ț)?',
+            'Wie verhält sich das System bei einem Teilfehler (z. B. ungültige Zeile oder abgelaufene Session während des Speicherns) – kompletter Rollback oder Zwischenspeicherung?',
+            'Welche konkreten Fehlermeldungen und HTTP-Statuscodes sind für Grenzwertüberschreitungen definiert?'
           ],
           manualTestCases: allManualCases,
           automationStrategy: {
-            recommendedCoverage: 'Automatisierung der kritischen Happy-Path-, UTF-8-Diakritika-, Feiertags- und Grenzwert-Szenarien auf E2E- und API-Ebene.',
+            recommendedCoverage: 'Risikobasierte Testautomatisierung (Testpyramide): API-Tests für Grenzwerte, Feiertagslogik & UTF-8-Payloads; E2E-Tests für kritische Nutzerpfade und WCAG 2.1 AA.',
             selectorStrategy: [
-              'Primär semantische Locatoren: getByRole(), getByLabel() und getByText()',
-              'Für komplexe Komponenten stabile data-testid Attribute nutzen',
+              'Primär barrierefreie, semantische Locatoren: getByRole(), getByLabel() und getByText()',
+              'Für komplexe Tabellen und dynamische Komponenten stabile data-testid Attribute nutzen',
               'Keine fragilen CSS-Klassen oder XPath-Indizes verwenden'
             ],
             scenarios: [
-              { id: 'AUTO-01', title: 'E2E Happy Path & UTF-8 Diakritika (ă, â, î, ș, ț)', testLayer: 'E2E', rationale: 'Sichert Hauptflow und rumänische Sonderzeichen bei jedem Build ab.', priority: 'Hoch' },
-              { id: 'AUTO-02', title: 'Grenzwert- & Negativ-Validierung (5 MB / Pflichtfelder)', testLayer: 'E2E', rationale: 'Verhindert Regressionen bei Datei- und Formularprüfungen.', priority: 'Hoch' },
-              { id: 'AUTO-03', title: 'API Feiertags- & Zeitzonenberechnung (DE / RO)', testLayer: 'API', rationale: 'Schnelle Backend-Prüfung ohne UI-Overhead.', priority: 'Hoch' }
+              { id: 'AUTO-01', title: 'E2E Happy Path & Rumänische UTF-8 Diakritika (ă, â, î, ș, ț)', testLayer: 'E2E', rationale: 'Verhindert Regressionen bei Kernfluss und Zeichenkodierung.', priority: 'Hoch' },
+              { id: 'AUTO-02', title: `BVA-Grenzwert- & Negativtests (${maxSizeNum} ${maxSizeUnit} / Pflichtfelder)`, testLayer: 'E2E', rationale: 'Sichert Validierungsgrenzen automatisiert ab.', priority: 'Hoch' },
+              { id: 'AUTO-03', title: 'API Feiertags- & Zeitzonenberechnung (DE & Rumänien)', testLayer: 'API', rationale: 'Schnelle, deterministische Prüfung der Geschäftslogik.', priority: 'Hoch' }
             ],
             codeSnippets: {
               playwright: {
-                filename: 'feature-e2e.spec.ts',
+                filename: 'istqb-feature-e2e.spec.ts',
                 code: `import { test, expect } from '@playwright/test';
 
 test.describe('${detectedTitle.replace(/'/g, '')}', () => {
-  test('sollte rumänische Diakritika (ă, â, î, ș, ț) und Hauptflow korrekt verarbeiten', async ({ page }) => {
+  test('sollte rumänische Diakritika (ă, â, î, ș, ț) und Kernflow verarbeiten', async ({ page }) => {
     await page.goto('${targetUrlForCode}');
     const romanianSample = 'Ștefan cel Mare, Brașov, Constanța, București, Târgu Mureș';
     const textInput = page.locator('input[type="text"], textarea').first();
@@ -520,9 +579,9 @@ test.describe('${detectedTitle.replace(/'/g, '')}', () => {
 });`
               },
               cypress: {
-                filename: 'feature-e2e.cy.js',
+                filename: 'istqb-feature-e2e.cy.js',
                 code: `describe('${detectedTitle.replace(/'/g, '')}', () => {
-  it('prüft Hauptflow und rumänische UTF-8 Diakritika', () => {
+  it('prüft Kernflow und rumänische UTF-8 Diakritika', () => {
     cy.visit('${targetUrlForCode}');
     const roText = 'Ștefan cel Mare, Brașov, București, Târgu Mureș';
     cy.get('body').should('be.visible');
@@ -531,7 +590,7 @@ test.describe('${detectedTitle.replace(/'/g, '')}', () => {
 });`
               },
               seleniumPython: {
-                filename: 'test_feature_e2e.py',
+                filename: 'test_istqb_feature_e2e.py',
                 code: `# -*- coding: utf-8 -*-
 from selenium import webdriver
 from selenium.webdriver.common.by import By
@@ -552,11 +611,11 @@ def test_feature_romanian_utf8_and_flow():
           toolRecommendations: [
             {
               name: 'Playwright',
-              category: 'E2E & API Framework',
+              category: 'E2E, API & Accessibility Framework',
               suitabilityScore: 96,
               isTopPick: true,
               learningCurve: 'Niedrig',
-              reasoning: 'Modernstes Framework mit Auto-Waiting, nativem Datei-Upload-Testing, UTF-8-Support und @axe-core Integration.',
+              reasoning: 'Ideal für moderne Web-Apps & Portale: unterstützt Auto-Waiting, Datei-Uploads, UTF-8-Assertions, API-Requests und @axe-core/playwright in einem Framework.',
               pros: ['Extrem schnell & stabil durch Auto-Wait', 'TypeScript & Python Support', 'Integrierter Trace-Viewer'],
               cons: ['Kein Support für veralteten IE11']
             },
@@ -573,10 +632,10 @@ def test_feature_romanian_utf8_and_flow():
             {
               name: 'Postman / Newman',
               category: 'API & Contract Testing',
-              suitabilityScore: 84,
+              suitabilityScore: 85,
               isTopPick: false,
               learningCurve: 'Niedrig',
-              reasoning: 'Ideal zur schnellen Absicherung von Multipart-Uploads, UTF-8-Payloads und Feiertags-Endpunkten.',
+              reasoning: 'Perfekt für automatisierte Grenzwert- und Feiertagstests direkt auf API-Ebene.',
               pros: ['Schnelle Test-Collections', 'Einfache CI/CD-Integration'],
               cons: ['Kein UI-Testing']
             }
@@ -593,7 +652,7 @@ def test_feature_romanian_utf8_and_flow():
                 principle: 'Bedienbar',
                 level: 'A',
                 checkMethod: 'Manuell / Screenreader',
-                howToTest: 'Gesamte Seite inklusive Datei-Auswahl ausschließlich mit Tab, Shift+Tab, Enter und Leertaste bedienen.',
+                howToTest: 'Gesamte Seite ausschließlich mit Tab, Shift+Tab, Enter und Leertaste bedienen.',
                 expectedResult: 'Jedes interaktive Element ist erreichbar und hat einen deutlich sichtbaren Fokusrahmen.'
               },
               {
@@ -611,7 +670,7 @@ def test_feature_romanian_utf8_and_flow():
                 principle: 'Verständlich',
                 level: 'A',
                 checkMethod: 'Manuell / Screenreader',
-                howToTest: 'Formular mit Screenreader (NVDA/VoiceOver) durchlaufen und ungültige Eingaben/Dateien absenden.',
+                howToTest: 'Formular mit Screenreader (NVDA/VoiceOver) durchlaufen und ungültige Eingaben absenden.',
                 expectedResult: 'Jedes Feld hat ein <label>; Fehlermeldungen sind per aria-describedby verknüpft.'
               },
               {
@@ -620,7 +679,7 @@ def test_feature_romanian_utf8_and_flow():
                 principle: 'Robust',
                 level: 'AA',
                 checkMethod: 'Automatisiert (axe-core)',
-                howToTest: 'ARIA-Attribute, Button-Namen und Live-Regionen (role="alert") bei Upload-/Import-Status prüfen.',
+                howToTest: 'ARIA-Attribute, Button-Namen und Live-Regionen (role="alert") bei Statusmeldungen prüfen.',
                 expectedResult: 'Alle Bedienelemente haben eindeutige accessible Names; Statusmeldungen werden angesagt.'
               },
               {
@@ -634,8 +693,8 @@ def test_feature_romanian_utf8_and_flow():
               }
             ],
             screenreaderNotes: [
-              'Prüfe mit NVDA oder VoiceOver, ob Upload- und Import-Fehlermeldungen sofort über role="alert" vorgelesen werden.',
-              'Stelle sicher, dass die Dokumentensprache (lang="de" oder lang="ro") korrekt gesetzt ist, damit Screenreader rumänische Diakritika richtig aussprechen.',
+              'Prüfe mit NVDA oder VoiceOver, ob Fehlermeldungen sofort über role="alert" vorgelesen werden.',
+              'Stelle sicher, dass das lang-Attribut (lang="de" oder lang="ro") korrekt gesetzt ist, damit Screenreader rumänische Diakritika richtig aussprechen.',
               'Vermeide reine Platzhalter (placeholder) als Ersatz für sichtbare <label>-Elemente.'
             ],
             automatedA11yCode: {
@@ -684,7 +743,7 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
         if (inputMode === 'url') {
           parsedUrlInfo = parseUrlContext(featureUrl);
           if (!parsedUrlInfo.valid) {
-            setErrorMsg('Bitte gib eine gültige URL an (z. B. https://app.example.com/checkout).');
+            setErrorMsg('Bitte gib eine gültige URL an (z. B. https://mein.cbb-online.de/).');
             return;
           }
         }
@@ -712,15 +771,15 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
         // Sofortige Ausführung ohne API-Key-Zwang
         if (!customApiKey.trim()) {
           setTimeout(() => {
-            applyParsedResult(buildSmartPlan(parsedUrlInfo), 'Sofort-Analyse aktiv');
-          }, 400);
+            applyParsedResult(buildSmartPlan(parsedUrlInfo), 'ISTQB Testdesign-Engine aktiv');
+          }, 350);
           return;
         }
 
         // Optional: Live-Gemini-KI nutzen, falls eigener API-Key hinterlegt wurde
         try {
           const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${customApiKey.trim()}`;
-          const promptText = `Analysiere dieses Feature für Plattform "${selectedPlatform}" (${selectedDepth}) auf Deutsch und liefere JSON mit featureTitle, summary, urlAnalysis, detectedComponents, riskLevel, riskRationale, edgeCases (inkl. rumänische Diakritika ă, â, î, ș, ț & Feiertage DE/RO), openQuestionsForProduct, manualTestCases (mindestens 12 Testfälle inkl. Lokalisierung & Feiertage), automationStrategy (inkl. codeSnippets.playwright, cypress, seleniumPython), toolRecommendations und accessibilityAudit (WCAG 2.1 AA):\n${
+          const promptText = `Analysiere dieses Feature nach ISTQB-Methodik (Äquivalenzklassen, Grenzwertanalyse BVA, Entscheidungstabellen, Zustandsübergänge) für Plattform "${selectedPlatform}" (${selectedDepth}) auf Deutsch und liefere JSON mit featureTitle, summary, urlAnalysis, detectedComponents, riskLevel, riskRationale, edgeCases (inkl. rumänische Diakritika ă, â, î, ș, ț & Feiertage DE/RO), openQuestionsForProduct, manualTestCases (mindestens 12 Testfälle inkl. Lokalisierung & Feiertage), automationStrategy (inkl. codeSnippets.playwright, cypress, seleniumPython), toolRecommendations und accessibilityAudit (WCAG 2.1 AA):\n${
             inputMode === 'url' ? parsedUrlInfo.fullUrl + ' ' + urlFocus : featureText
           }`;
 
@@ -734,18 +793,18 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
           });
 
           if (!response.ok) {
-            applyParsedResult(buildSmartPlan(parsedUrlInfo), 'Sofort-Analyse aktiv');
+            applyParsedResult(buildSmartPlan(parsedUrlInfo), 'ISTQB Testdesign-Engine aktiv');
             return;
           }
           const data = await response.json();
           const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
           if (!raw) {
-            applyParsedResult(buildSmartPlan(parsedUrlInfo), 'Sofort-Analyse aktiv');
+            applyParsedResult(buildSmartPlan(parsedUrlInfo), 'ISTQB Testdesign-Engine aktiv');
             return;
           }
           applyParsedResult(JSON.parse(raw), 'Gemini Live-KI');
         } catch {
-          applyParsedResult(buildSmartPlan(parsedUrlInfo), 'Sofort-Analyse aktiv');
+          applyParsedResult(buildSmartPlan(parsedUrlInfo), 'ISTQB Testdesign-Engine aktiv');
         }
       };
 
@@ -866,7 +925,7 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
                     </span>
                   </div>
                   <p className={`text-xs ${theme.muted}`}>
-                    Text, Printscreen oder Website-URL • Diakritika (RO) & Feiertags-Checks • Barrierefreiheit
+                    ISTQB Testdesign (BVA & Äquivalenzklassen) • Diakritika (RO) & Feiertage • Barrierefreiheit
                   </p>
                 </div>
               </div>
@@ -1070,7 +1129,7 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
                               type="url"
                               value={featureUrl}
                               onChange={(e) => setFeatureUrl(e.target.value)}
-                              placeholder="https://app.example.com/checkout"
+                              placeholder="https://mein.cbb-online.de/"
                               className={`w-full rounded-xl border py-2 pl-9 pr-3 text-xs outline-none ${theme.input}`}
                             />
                           </div>
@@ -1265,7 +1324,7 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
                     </div>
                     <h3 className="text-lg font-bold">Bereit für deine QA-Feature-Analyse</h3>
                     <p className={`mt-2 max-w-md text-sm ${theme.muted}`}>
-                      Klicke links auf <strong className="text-indigo-400">„Feature analysieren & Testplan generieren“</strong>, um sofort Testfälle (inkl. rumänischer Diakritika & Feiertagen), Automatisierungscode & WCAG-2.1-AA-Prüfpunkte zu erstellen.
+                      Klicke links auf <strong className="text-indigo-400">„Feature analysieren & Testplan generieren“</strong>, um sofort ISTQB-Testfälle (inkl. BVA-Grenzwerten, rumänischen Diakritika & DE/RO-Feiertagen), Automatisierungscode & WCAG-2.1-AA-Checks zu erstellen.
                     </p>
                   </div>
                 ) : (
@@ -1377,6 +1436,9 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
                                     ))}
                                   </div>
                                 </div>
+                                <p className={`mt-1.5 text-[11px] ${theme.muted}`}>
+                                  <strong>Vorbedingungen:</strong> {tc.preconditions}
+                                </p>
                                 <ol className="mt-2 list-inside list-decimal space-y-1">
                                   {tc.steps.map((s, idx) => <li key={idx}>{s}</li>)}
                                 </ol>
