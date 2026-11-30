@@ -4,1637 +4,975 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>QA Feature Analyzer & Testplan Generator</title>
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- React 18 & Babel für direkte Vorschau und GitHub Pages ohne Build-Schritt -->
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Inter Font -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
+    .tab-active { background-color: #4f46e5; color: #ffffff; }
+    .tab-wcag-active { background-color: #059669; color: #ffffff; }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100">
-  <div id="root"></div>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
 
-  <script type="text/babel">
-    const { useState, useEffect, useRef, useMemo } = React;
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/95 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 text-white font-extrabold shadow-md">
+          QA
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base font-bold sm:text-lg">QA Feature Analyzer & Testplan Generator</h1>
+            <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
+              Google Live-KI (Gemini 3)
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Link öffnen &rarr; Features anschauen &rarr; ISTQB Testplan, E2E-Code & WCAG 2.1 AA kreieren
+          </p>
+        </div>
+      </div>
 
-    // Hilfskomponente für Lucide-Icons in Single-File HTML
-    const Icon = ({ name, className = "h-4 w-4" }) => {
-      const ref = useRef(null);
-      useEffect(() => {
-        if (ref.current && window.lucide) {
-          ref.current.innerHTML = '';
-          const i = document.createElement('i');
-          i.setAttribute('data-lucide', name);
-          i.className = className;
-          ref.current.appendChild(i);
-          window.lucide.createIcons({ root: ref.current });
-        }
-      }, [name, className]);
-      return <span ref={ref} className="inline-flex items-center justify-center shrink-0" />;
+      <div class="flex items-center gap-2">
+        <button id="toggleKeyBtn" type="button" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-indigo-500">
+          API-Key (GitHub Pages)
+        </button>
+        <button id="exportCsvBtn" type="button" class="hidden rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-emerald-400 hover:border-emerald-500">
+          .CSV Export
+        </button>
+        <button id="exportJsonBtn" type="button" class="hidden rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-indigo-400 hover:border-indigo-500">
+          .JSON Export
+        </button>
+      </div>
+    </div>
+
+    <!-- Optionaler API-Key Balken für externe Nutzung -->
+    <div id="apiKeyBar" class="hidden border-t border-slate-800 bg-slate-900 px-4 py-2.5 sm:px-6">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="text-slate-300">
+          In dieser Vorschau läuft Google Live-KI automatisch; für GitHub Pages optional kostenlosen Key aus
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" class="text-indigo-400 underline">Google AI Studio</a> eintragen:
+        </span>
+        <input id="customApiKeyInput" type="password" placeholder="AIzaSy..." class="w-full sm:w-72 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-indigo-500" />
+      </div>
+    </div>
+  </header>
+
+  <!-- Hauptbereich -->
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+
+      <!-- LINKE SPALTE: Eingabe & WCAG 2.1 AA Prüfblock -->
+      <div class="space-y-5 lg:col-span-6">
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-400">1. Eingabequelle wählen</h2>
+            <span class="text-[11px] text-emerald-400">Strg+V für Screenshots aktiv</span>
+          </div>
+
+          <!-- Modus-Tabs -->
+          <div class="mb-5 grid grid-cols-3 gap-1.5 rounded-xl border border-slate-800 bg-slate-950 p-1.5">
+            <button type="button" data-mode="url" class="mode-btn tab-active rounded-lg px-2.5 py-2 text-xs font-semibold transition">
+              Website / URL
+            </button>
+            <button type="button" data-mode="text" class="mode-btn rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-400 hover:text-white transition">
+              Text / Story
+            </button>
+            <button type="button" data-mode="screenshot" class="mode-btn rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-400 hover:text-white transition">
+              Screenshot
+            </button>
+          </div>
+
+          <!-- MODUS 1: WEBSITE / URL + PRÜFBLOCK BARRIEREFREIHEIT / WCAG 2.1 AA NEBENEINANDER -->
+          <div id="panel-url" class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <!-- Linke Hälfte: URL & Link-Vorschau -->
+            <div class="space-y-3.5 xl:col-span-6">
+              <div>
+                <label for="featureUrlInput" class="mb-1.5 block text-xs font-semibold">Website- oder Feature-URL</label>
+                <div class="flex gap-1.5">
+                  <input id="featureUrlInput" type="url" value=""
+                    placeholder="https://..."
+                    class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-slate-100 outline-none focus:border-indigo-500" />
+                  <a id="openExternalLink" href="#" target="_blank" rel="noreferrer"
+                    title="Link im neuen Tab öffnen"
+                    class="hidden flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-indigo-400 hover:border-indigo-500">
+                    Öffnen &nearr;
+                  </a>
+                </div>
+              </div>
+
+              <div>
+                <label for="urlFocusInput" class="mb-1.5 block text-xs font-semibold">Optionaler Test-Fokus</label>
+                <input id="urlFocusInput" type="text" value=""
+                  placeholder="Optionaler Schwerpunkt für den Testplan..."
+                  class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 outline-none focus:border-indigo-500" />
+              </div>
+
+              <div class="space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <button id="toggleIframeBtn" type="button" class="font-semibold text-emerald-400 hover:underline">
+                    Link hier direkt öffnen & anschauen
+                  </button>
+                  <button id="toggleHtmlBtn" type="button" class="font-semibold text-indigo-400 hover:underline">
+                    + Seiten-Text / HTML
+                  </button>
+                </div>
+
+                <div id="iframeContainer" class="hidden overflow-hidden rounded-lg border border-slate-700 bg-white">
+                  <iframe id="livePreviewFrame" src="" title="Website-Vorschau" class="h-48 w-full"></iframe>
+                </div>
+
+                <textarea id="urlHtmlInput" rows="3" placeholder="Falls Login-geschützt: Kopierten Text oder HTML der Seite hier einfügen..."
+                  class="hidden w-full rounded-lg border border-slate-700 bg-slate-900 p-2 font-mono text-[11px] text-slate-200 outline-none"></textarea>
+              </div>
+            </div>
+
+            <!-- Rechte Hälfte neben URL: Prüfblock Barrierefreiheit / WCAG 2.1 AA -->
+            <div id="wcagBox" class="rounded-xl border border-emerald-500/50 bg-emerald-500/5 p-3.5 xl:col-span-6">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-xs font-bold text-slate-100">Prüfblock: Barrierefreiheit / WCAG 2.1 AA</h3>
+                  <span class="mt-0.5 inline-block rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-300">
+                    BFSG / EU Accessibility Act
+                  </span>
+                </div>
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                  <input id="wcagToggle" type="checkbox" checked class="h-4 w-4 accent-emerald-500" />
+                  <span>Aktiv</span>
+                </label>
+              </div>
+
+              <div class="mt-3 space-y-1.5 text-xs">
+                <label class="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-slate-900/80 p-2">
+                  <input type="checkbox" class="wcag-principle mt-0.5 accent-emerald-500" value="Wahrnehmbar" checked />
+                  <div>
+                    <div class="text-[11px] font-semibold">1. Wahrnehmbar</div>
+                    <p class="text-[10px] text-slate-400">Kontraste &ge; 4.5:1 (1.4.3), Alt-Texte (1.1.1), Reflow 320px (1.4.10)</p>
+                  </div>
+                </label>
+
+                <label class="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-slate-900/80 p-2">
+                  <input type="checkbox" class="wcag-principle mt-0.5 accent-emerald-500" value="Bedienbar" checked />
+                  <div>
+                    <div class="text-[11px] font-semibold">2. Bedienbar</div>
+                    <p class="text-[10px] text-slate-400">Tastaturbedienung (2.1.1), sichtbarer Fokus (2.4.7), keine Tastaturfallen</p>
+                  </div>
+                </label>
+
+                <label class="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-slate-900/80 p-2">
+                  <input type="checkbox" class="wcag-principle mt-0.5 accent-emerald-500" value="Verständlich" checked />
+                  <div>
+                    <div class="text-[11px] font-semibold">3. Verständlich</div>
+                    <p class="text-[10px] text-slate-400">Formular-Labels (3.3.2), verständliche Fehlermeldungen (3.3.1)</p>
+                  </div>
+                </label>
+
+                <label class="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-slate-900/80 p-2">
+                  <input type="checkbox" class="wcag-principle mt-0.5 accent-emerald-500" value="Robust" checked />
+                  <div>
+                    <div class="text-[11px] font-semibold">4. Robust & Screenreader</div>
+                    <p class="text-[10px] text-slate-400">ARIA Name/Role/Value (4.1.2) & Statusmeldungen (4.1.3)</p>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODUS 2: TEXT / USER STORY -->
+          <div id="panel-text" class="hidden space-y-3">
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" class="sample-text-btn rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs hover:border-indigo-500"
+                data-text="Feature: CSV-Datei-Import (bis 5 MB) mit rumänischen Sonderzeichen (UTF-8)&#10;Akzeptanzkriterien:&#10;1. Maximale Dateigröße exakt 5 MB (5.242.880 Bytes).&#10;2. Rumänische Diakritika (ă, â, î, ș, ț) verlustfrei verarbeiten.&#10;3. Feiertage in Deutschland und Rumänien (inkl. 24.01., orthodoxes Ostern, 01.12.) berücksichtigen.">
+                CSV-Import (5 MB & RO)
+              </button>
+              <button type="button" class="sample-text-btn rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs hover:border-indigo-500"
+                data-text="Feature: Benutzer-Login mit 2FA&#10;Akzeptanzkriterien:&#10;1. E-Mail, Passwort & 6-stelliger TOTP-Code.&#10;2. Sperre nach 3 Fehlversuchen für 15 Minuten.">
+                2FA-Login
+              </button>
+            </div>
+            <textarea id="featureTextInput" rows="8"
+              placeholder="Füge hier deine Feature-Beschreibung, User Story oder Akzeptanzkriterien ein..."
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs leading-relaxed text-slate-100 outline-none focus:border-indigo-500"></textarea>
+          </div>
+
+          <!-- MODUS 3: SCREENSHOT / PRINTSCREEN -->
+          <div id="panel-screenshot" class="hidden space-y-3">
+            <div id="dropZone" class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/70 p-6 text-center hover:border-indigo-500">
+              <input id="fileInput" type="file" accept="image/*" class="hidden" />
+              <div id="imagePreviewWrap" class="hidden w-full space-y-2">
+                <img id="imagePreview" src="" alt="Screenshot Vorschau" class="mx-auto max-h-48 rounded-xl object-contain" />
+                <div class="flex items-center justify-between text-xs">
+                  <span id="imageName" class="text-emerald-400"></span>
+                  <button id="removeImageBtn" type="button" class="text-rose-400 hover:underline">Entfernen</button>
+                </div>
+              </div>
+              <div id="dropPlaceholder">
+                <p class="text-xs font-semibold text-slate-200">Screenshot ablegen, auswählen oder per Strg+V einfügen</p>
+                <p class="mt-1 text-[11px] text-slate-400">PNG, JPG oder WEBP</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Konfiguration & Start-Button -->
+          <div class="mt-5 border-t border-slate-800 pt-4 space-y-4">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label for="platformSelect" class="mb-1 block text-xs font-semibold text-slate-400">Zielplattform</label>
+                <select id="platformSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 outline-none">
+                  <option value="Web-App">Web-App</option>
+                  <option value="Mobile iOS/Android">Mobile iOS/Android</option>
+                  <option value="API / Backend">API / Backend</option>
+                  <option value="Desktop">Desktop</option>
+                </select>
+              </div>
+              <div>
+                <label for="depthSelect" class="mb-1 block text-xs font-semibold text-slate-400">Test-Tiefe</label>
+                <select id="depthSelect" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 outline-none">
+                  <option value="Standard (E2E & Edge Cases)">Standard (ISTQB & Edge Cases)</option>
+                  <option value="Deep Dive (inkl. Security & Accessibility)">Deep Dive (inkl. Security & A11y)</option>
+                  <option value="Smoke / Schnellcheck">Smoke / Schnellcheck</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="errorBanner" class="hidden rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300"></div>
+
+            <button id="analyzeBtn" type="button"
+              class="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg transition hover:brightness-110">
+              <span>Link öffnen, Features anschauen & Testplan kreieren</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RECHTE SPALTE: Ergebnisse -->
+      <div class="lg:col-span-6">
+        <!-- Initial-Zustand -->
+        <div id="emptyState" class="flex min-h-[540px] flex-col items-center justify-center rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center">
+          <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-400 font-bold text-lg">
+            QA
+          </div>
+          <h3 class="text-lg font-bold">Bereit für deinen Website- & Feature-Testplan</h3>
+          <p class="mt-2 max-w-md text-sm text-slate-400">
+            1. Gib links deine gewünschte Website-URL ein<br/>
+            2. Klicke auf <strong class="text-indigo-400">„Link öffnen, Features anschauen & Testplan kreieren“</strong><br/>
+            3. Die App liest die echten Seiten-Features aus und erstellt deinen Testplan.
+          </p>
+        </div>
+
+        <!-- Lade-Zustand -->
+        <div id="loadingState" class="hidden flex min-h-[540px] flex-col items-center justify-center rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center">
+          <div class="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-indigo-500 border-t-transparent"></div>
+          <h3 class="text-lg font-bold">Analysiere Website & Features...</h3>
+          <p id="loadingStepText" class="mt-2 text-sm text-indigo-400">Schritt 1/3: Öffne Link & lese Seitenstruktur...</p>
+        </div>
+
+        <!-- Ergebnis-Container -->
+        <div id="resultContainer" class="hidden space-y-5">
+          <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="resPlatformBadge" class="rounded-md bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold text-indigo-400">Web-App</span>
+              <span id="resRiskBadge" class="rounded-md bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300">Risiko: Mittel</span>
+              <span id="resSourceBadge" class="rounded-md bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-400">Google Live-KI</span>
+            </div>
+            <h2 id="resTitle" class="mt-2.5 text-xl font-bold"></h2>
+
+            <!-- Ergebnis-Tabs -->
+            <div class="mt-4 flex flex-wrap gap-1.5 border-t border-slate-800 pt-4">
+              <button type="button" data-restab="analysis" class="res-tab-btn tab-active rounded-xl px-3 py-2 text-xs font-semibold">
+                1. Erkannte Features & Risiken
+              </button>
+              <button type="button" data-restab="manual" class="res-tab-btn rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-300">
+                2. Manueller Testplan (<span id="manualCount">0</span>)
+              </button>
+              <button type="button" data-restab="automation" class="res-tab-btn rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-300">
+                3. Automatisierung & Code
+              </button>
+              <button type="button" data-restab="wcag" class="res-tab-btn rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-300">
+                4. WCAG 2.1 AA (<span id="wcagCount">0</span>)
+              </button>
+              <button type="button" data-restab="tools" class="res-tab-btn rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-300">
+                5. Tools & Markt
+              </button>
+            </div>
+          </div>
+
+          <!-- TAB 1: ANALYSE & ERKANNTE FEATURES -->
+          <div id="res-panel-analysis" class="res-panel space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+            <p id="resSummary" class="text-sm leading-relaxed text-slate-200"></p>
+
+            <div class="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-3.5 text-xs">
+              <strong class="text-indigo-300">Gelesene Seiten-Struktur & Flow:</strong>
+              <p id="resUrlInsights" class="mt-1 text-slate-200"></p>
+            </div>
+
+            <div>
+              <h4 class="mb-2 text-xs font-bold uppercase text-emerald-400">Auf der Seite erkannte Features & Komponenten</h4>
+              <div id="resComponents" class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs"></div>
+            </div>
+
+            <div>
+              <h4 class="mb-2 text-xs font-bold uppercase text-amber-400">Potenzielle Risiken & Edge Cases (inkl. DE/RO Feiertage & Diakritika)</h4>
+              <div id="resEdgeCases" class="space-y-2 text-xs"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: MANUELLER TESTPLAN -->
+          <div id="res-panel-manual" class="res-panel hidden space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-indigo-400">Spezifische Testfälle für die erkannten Seiten-Features</span>
+              <span id="manualProgressText" class="text-emerald-400 font-semibold"></span>
+            </div>
+            <div id="resManualList" class="space-y-3 text-xs"></div>
+          </div>
+
+          <!-- TAB 3: AUTOMATISIERUNG & CODE -->
+          <div id="res-panel-automation" class="res-panel hidden space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+            <p id="resAutoStrategy" class="text-xs leading-relaxed text-slate-300"></p>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div class="flex gap-1.5">
+                <button type="button" data-fw="playwright" class="fw-btn tab-active rounded-lg px-2.5 py-1 text-xs font-semibold">Playwright (TS)</button>
+                <button type="button" data-fw="cypress" class="fw-btn rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-300">Cypress</button>
+                <button type="button" data-fw="seleniumPython" class="fw-btn rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-300">Selenium (Python)</button>
+              </div>
+              <button id="copyCodeBtn" type="button" class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs hover:border-emerald-500">
+                Code kopieren
+              </button>
+            </div>
+            <pre class="overflow-x-auto rounded-xl bg-slate-950 p-4 font-mono text-xs text-slate-200"><code id="resCodeBlock"></code></pre>
+          </div>
+
+          <!-- TAB 4: WCAG 2.1 AA -->
+          <div id="res-panel-wcag" class="res-panel hidden space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+            <p id="resWcagRationale" class="text-xs text-slate-300"></p>
+            <div id="resWcagList" class="space-y-3 text-xs"></div>
+            <div>
+              <div class="mb-2 flex items-center justify-between text-xs">
+                <span class="font-bold text-emerald-400">Playwright + @axe-core/playwright Audit</span>
+                <button id="copyA11yBtn" type="button" class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1">Kopieren</button>
+              </div>
+              <pre class="overflow-x-auto rounded-xl bg-slate-950 p-4 font-mono text-xs text-slate-200"><code id="resA11yCode"></code></pre>
+            </div>
+          </div>
+
+          <!-- TAB 5: TOOLS & MARKT -->
+          <div id="res-panel-tools" class="res-panel hidden space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+            <h3 class="text-sm font-bold">Empfohlene Automatisierungs-Tools</h3>
+            <div id="resToolsList" class="space-y-3 text-xs"></div>
+
+            <h3 class="pt-3 text-sm font-bold border-t border-slate-800">Marktvergleich: Ähnliche KI-Testing-Tools</h3>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+              <div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
+                <div class="font-bold text-indigo-400">TestMu AI / KaneAI</div>
+                <p class="mt-1 text-slate-400">GenAI Test-Agent für Cloud-Browser. Unsere App liefert sofortige ISTQB-Analyse & portablen Code ohne Lock-in.</p>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
+                <div class="font-bold text-indigo-400">Shiplight AI</div>
+                <p class="mt-1 text-slate-400">Autonome E2E-Tests für laufende Web-UIs; unsere App deckt bereits URLs, Screenshots und Spezifikationen ab.</p>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
+                <div class="font-bold text-indigo-400">Testsigma</div>
+                <p class="mt-1 text-slate-400">NLP Low-Code-Plattform; hier erhältst du direkt offenen Playwright-, Cypress- und Selenium-Code.</p>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
+                <div class="font-bold text-indigo-400">Qase / TestRail AI</div>
+                <p class="mt-1 text-slate-400">Testmanagement-Suiten – über unseren .CSV-Export lassen sich alle Testfälle direkt importieren.</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Zentrale App-Logik in reinem, sofort ausführbarem JavaScript (ohne Babel-Kompilierung)
+    const state = {
+      inputMode: 'url',
+      imageBase64: null,
+      imageMime: 'image/png',
+      imageName: '',
+      result: null,
+      currentFramework: 'playwright',
+      manualStatuses: {},
+      wcagStatuses: {}
     };
 
-    const SAMPLE_TEMPLATES = [
-      {
-        id: 'csv-import',
-        label: 'CSV-Import (5 MB & RO)',
-        platform: 'Web-App',
-        text: `Feature: CSV-Datei-Import (bis 5 MB) mit rumänischen Sonderzeichen (UTF-8)
+    const $ = (id) => document.getElementById(id);
 
-User Story:
-Als Fachanwender möchte ich CSV-Dateien bis maximal 5 MB inklusive rumänischer Diakritika (ă, â, î, ș, ț) und Datumsangaben hochladen und importieren können.
+    // Gespeicherten API-Key laden (falls auf GitHub Pages genutzt)
+    try {
+      const savedKey = localStorage.getItem('qa_analyzer_gemini_key');
+      if (savedKey) $('customApiKeyInput').value = savedKey;
+    } catch (e) {}
 
-Akzeptanzkriterien:
-1. Maximale Dateigröße beträgt exakt 5 MB (5.242.880 Bytes); größere Dateien werden mit klarer Fehlermeldung abgelehnt.
-2. UTF-8-Zeichen inklusive rumänischer Diakritika (ă, â, î, ș, ț) werden verlustfrei eingelesen und gespeichert.
-3. Feiertage (DE & Rumänien) sowie Wochenenden werden bei Termin-/Fristspalten korrekt erkannt.
-4. Fehlerhafte Zeilen (ungültiges Datum, fehlende Pflichtspalten) werden in einem Fehlerprotokoll ausgewiesen.`
-      },
-      {
-        id: 'login-2fa',
-        label: '2FA-Login',
-        platform: 'Web-App',
-        text: `Feature: Benutzer-Login mit Zwei-Faktor-Authentifizierung (2FA)
+    $('toggleKeyBtn').addEventListener('click', () => {
+      $('apiKeyBar').classList.toggle('hidden');
+    });
 
-User Story:
-Als registrierter Benutzer möchte ich mich mit meiner E-Mail-Adresse, meinem Passwort und einem 6-stelligen Einmalcode (TOTP) anmelden können, damit mein Konto vor unbefugtem Zugriff geschützt ist.
+    $('customApiKeyInput').addEventListener('input', (e) => {
+      try { localStorage.setItem('qa_analyzer_gemini_key', e.target.value); } catch (err) {}
+    });
 
-Akzeptanzkriterien:
-1. Nach Eingabe gültiger E-Mail und Passwort wird der Nutzer zur 2FA-Code-Eingabe weitergeleitet.
-2. Der 6-stellige Code aus der Authenticator-App ist 30 Sekunden gültig.
-3. Nach 3 fehlgeschlagenen 2FA-Versuchen wird der Login für 15 Minuten gesperrt.
-4. Option "Diesem Gerät für 30 Tage vertrauen" setzt ein sicheres HttpOnly-Token.`
-      },
-      {
-        id: 'portal-booking',
-        label: 'Teilnehmerportal & Kurse',
-        platform: 'Web-App',
-        text: `Feature: Online-Teilnehmerportal – Kursübersicht, Terminkalender & Bescheinigungen
-
-User Story:
-Als Teilnehmer möchte ich mich im Portal anmelden, meinen Unterrichts- und Prüfungskalender unter Berücksichtigung bundeslandspezifischer sowie rumänischer Feiertage einsehen und Teilnahmebescheinigungen herunterladen.
-
-Akzeptanzkriterien:
-1. Geschützte Teilnehmerdaten sind nur nach erfolgreicher Authentifizierung abrufbar.
-2. Unterrichtstage schließen gesetzliche Feiertage korrekt aus.
-3. Teilnehmernamen mit rumänischen Sonderzeichen (ă, â, î, ș, ț) werden auf PDF-Zertifikaten korrekt gedruckt.`
+    // URL-Link-Synchronisation
+    $('featureUrlInput').addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      const linkEl = $('openExternalLink');
+      if (!val) {
+        linkEl.classList.add('hidden');
+        linkEl.href = '#';
+        return;
       }
-    ];
-
-    const SAMPLE_URLS = [
-      {
-        label: 'Bildungsportal (mein.cbb-online.de)',
-        url: 'https://mein.cbb-online.de/',
-        focus: 'Fokus auf Teilnehmer-Login, Feiertagskalender, Dokumenten-Download & Barrierefreiheit'
-      },
-      {
-        label: 'E-Commerce Checkout',
-        url: 'https://shop.example.com/checkout/payment?currency=EUR&step=2',
-        focus: 'Fokus auf Zahlungsformular-Validierung, Gutscheincode-Logik & Barrierefreiheit'
+      const full = /^https?:\/\//i.test(val) ? val : 'https://' + val;
+      linkEl.href = full;
+      linkEl.classList.remove('hidden');
+      if (!$('iframeContainer').classList.contains('hidden')) {
+        $('livePreviewFrame').src = full;
       }
-    ];
+    });
 
-    const PLATFORMS = [
-      { id: 'Web-App', label: 'Web-App', icon: 'globe' },
-      { id: 'Mobile iOS/Android', label: 'Mobile iOS/Android', icon: 'smartphone' },
-      { id: 'API / Backend', label: 'API / Backend', icon: 'server' },
-      { id: 'Desktop', label: 'Desktop', icon: 'monitor' }
-    ];
-
-    const TEST_DEPTHS = [
-      { id: 'Smoke / Schnellcheck', label: 'Smoke / Schnellcheck', desc: 'Kernpfade & kritische Blocker' },
-      { id: 'Standard (E2E & Edge Cases)', label: 'Standard (E2E & Edge Cases)', desc: 'ISTQB: Äquivalenzklassen, Grenzwerte & L10n' },
-      { id: 'Deep Dive (inkl. Security & Accessibility)', label: 'Deep Dive (Security & A11y)', desc: 'Umfassend inkl. OWASP, WCAG 2.1 AA & Feiertage' }
-    ];
-
-    const WCAG_PRINCIPLES = [
-      { id: 'Wahrnehmbar', label: '1. Wahrnehmbar', criteria: 'Kontraste ≥ 4.5:1 (1.4.3), Alt-Texte (1.1.1), Reflow 320px (1.4.10)' },
-      { id: 'Bedienbar', label: '2. Bedienbar', criteria: 'Tastaturbedienung (2.1.1), sichtbarer Fokus (2.4.7), keine Tastaturfallen' },
-      { id: 'Verständlich', label: '3. Verständlich', criteria: 'Formular-Labels (3.3.2), verständliche Fehlermeldungen (3.3.1)' },
-      { id: 'Robust', label: '4. Robust & Screenreader', criteria: 'ARIA Name/Role/Value (4.1.2) & Statusmeldungen (4.1.3)' }
-    ];
-
-    const WCAG_ASSISTIVE_MODES = [
-      'Screenreader (NVDA / VoiceOver)',
-      'Nur-Tastatur-Test (Tab)',
-      'Kontrast- & Zoom-Audit (400%)',
-      'Automatisierter axe-core Scan'
-    ];
-
-    const MARKET_AI_TOOLS = [
-      {
-        name: 'TestMu AI / KaneAI',
-        tag: 'GenAI Test-Agent',
-        strengths: 'Erstellt und pflegt komplexe E2E-Tests über natürliche Sprache, Selbstheilung bei UI-Änderungen und Cloud-Browser-Ausführung.',
-        useCase: 'Enterprise-Teams mit großen Cross-Browser-Matrizen.',
-        comparison: 'Erfordert komplettes Cloud-Setup – unsere App liefert sofortige ISTQB-Analyse & portablen Code ohne Lock-in.'
-      },
-      {
-        name: 'Shiplight AI',
-        tag: 'Autonome E2E-Tests',
-        strengths: 'KI-gestützte Testgenerierung aus User-Flows mit visueller Verifikation und automatischer Wartung von Playwright-Tests.',
-        useCase: 'Moderne Web-Apps mit schnellen CI/CD-Release-Zyklen.',
-        comparison: 'Fokussiert auf laufende UIs; unsere App deckt bereits frühe Spezifikationen, Screenshots und URLs ab.'
-      },
-      {
-        name: 'Testsigma',
-        tag: 'Low-Code + KI',
-        strengths: 'NLP-basierte Test-Erstellung für Web, Mobile und APIs mit integrierter Testdaten-Generierung.',
-        useCase: 'QA-Teams mit gemischten Programmierkenntnissen.',
-        comparison: 'All-in-One-Plattform; hier erhältst du sofort Standard-Code für Playwright, Cypress & Selenium.'
-      },
-      {
-        name: 'Qase / TestRail AI',
-        tag: 'Testmanagement + KI',
-        strengths: 'Verwaltet Testläufe, Metriken und Releases zentral und bietet KI-Assistenten für manuelle Testschritte.',
-        useCase: 'Strukturiertes Testmanagement und Audit-Nachweise.',
-        comparison: 'Über unseren CSV- und JSON-Export lassen sich die Testfälle direkt in Qase oder TestRail importieren.'
+    $('toggleIframeBtn').addEventListener('click', () => {
+      const box = $('iframeContainer');
+      const val = $('featureUrlInput').value.trim();
+      if (!val) {
+        showError('Bitte gib zuerst eine Website-URL ein.');
+        return;
       }
-    ];
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) {
+        $('livePreviewFrame').src = /^https?:\/\//i.test(val) ? val : 'https://' + val;
+        $('toggleIframeBtn').textContent = '− Website-Vorschau schließen';
+      } else {
+        $('toggleIframeBtn').textContent = 'Link hier direkt öffnen & anschauen';
+      }
+    });
 
-    // Strukturiertes JSON-Schema für Google Live-KI (gemini-3-flash-preview)
-    const ANALYSIS_RESPONSE_SCHEMA = {
-      type: 'OBJECT',
-      properties: {
-        featureTitle: { type: 'STRING' },
-        summary: { type: 'STRING' },
-        urlAnalysis: {
-          type: 'OBJECT',
-          properties: {
-            isUrlAnalyzed: { type: 'BOOLEAN' },
-            detectedFlowType: { type: 'STRING' },
-            urlStructureInsights: { type: 'STRING' },
-            securityAndStandardsChecks: { type: 'ARRAY', items: { type: 'STRING' } }
-          },
-          required: ['isUrlAnalyzed', 'detectedFlowType', 'urlStructureInsights', 'securityAndStandardsChecks']
-        },
-        detectedComponents: { type: 'ARRAY', items: { type: 'STRING' } },
-        riskLevel: { type: 'STRING', enum: ['Niedrig', 'Mittel', 'Hoch'] },
-        riskRationale: { type: 'STRING' },
-        edgeCases: {
-          type: 'ARRAY',
-          items: {
-            type: 'OBJECT',
-            properties: {
-              title: { type: 'STRING' },
-              description: { type: 'STRING' },
-              severity: { type: 'STRING', enum: ['Hoch', 'Mittel', 'Niedrig'] }
-            },
-            required: ['title', 'description', 'severity']
-          }
-        },
-        openQuestionsForProduct: { type: 'ARRAY', items: { type: 'STRING' } },
-        manualTestCases: {
-          type: 'ARRAY',
-          items: {
-            type: 'OBJECT',
-            properties: {
-              id: { type: 'STRING' },
-              title: { type: 'STRING' },
-              category: { type: 'STRING', enum: ['Positive', 'Negative', 'Edge Case', 'UI/UX'] },
-              preconditions: { type: 'STRING' },
-              steps: { type: 'ARRAY', items: { type: 'STRING' } },
-              expectedResult: { type: 'STRING' },
-              priority: { type: 'STRING', enum: ['Hoch', 'Mittel', 'Niedrig'] }
-            },
-            required: ['id', 'title', 'category', 'preconditions', 'steps', 'expectedResult', 'priority']
-          }
-        },
-        automationStrategy: {
-          type: 'OBJECT',
-          properties: {
-            recommendedCoverage: { type: 'STRING' },
-            selectorStrategy: { type: 'ARRAY', items: { type: 'STRING' } },
-            scenarios: {
-              type: 'ARRAY',
-              items: {
-                type: 'OBJECT',
-                properties: {
-                  id: { type: 'STRING' },
-                  title: { type: 'STRING' },
-                  testLayer: { type: 'STRING', enum: ['E2E', 'API', 'Integration', 'Component'] },
-                  rationale: { type: 'STRING' },
-                  priority: { type: 'STRING', enum: ['Hoch', 'Mittel', 'Niedrig'] }
-                },
-                required: ['id', 'title', 'testLayer', 'rationale', 'priority']
-              }
-            },
-            codeSnippets: {
-              type: 'OBJECT',
-              properties: {
-                playwright: {
-                  type: 'OBJECT',
-                  properties: { filename: { type: 'STRING' }, code: { type: 'STRING' } },
-                  required: ['filename', 'code']
-                },
-                cypress: {
-                  type: 'OBJECT',
-                  properties: { filename: { type: 'STRING' }, code: { type: 'STRING' } },
-                  required: ['filename', 'code']
-                },
-                seleniumPython: {
-                  type: 'OBJECT',
-                  properties: { filename: { type: 'STRING' }, code: { type: 'STRING' } },
-                  required: ['filename', 'code']
-                }
-              },
-              required: ['playwright', 'cypress', 'seleniumPython']
-            }
-          },
-          required: ['recommendedCoverage', 'selectorStrategy', 'scenarios', 'codeSnippets']
-        },
-        toolRecommendations: {
-          type: 'ARRAY',
-          items: {
-            type: 'OBJECT',
-            properties: {
-              name: { type: 'STRING' },
-              category: { type: 'STRING' },
-              suitabilityScore: { type: 'INTEGER' },
-              isTopPick: { type: 'BOOLEAN' },
-              learningCurve: { type: 'STRING', enum: ['Niedrig', 'Mittel', 'Hoch'] },
-              reasoning: { type: 'STRING' },
-              pros: { type: 'ARRAY', items: { type: 'STRING' } },
-              cons: { type: 'ARRAY', items: { type: 'STRING' } }
-            },
-            required: ['name', 'category', 'suitabilityScore', 'isTopPick', 'learningCurve', 'reasoning', 'pros', 'cons']
-          }
-        },
-        accessibilityAudit: {
-          type: 'OBJECT',
-          properties: {
-            isAuditEnabled: { type: 'BOOLEAN' },
-            conformanceTarget: { type: 'STRING' },
-            riskLevel: { type: 'STRING', enum: ['Niedrig', 'Mittel', 'Hoch'] },
-            riskRationale: { type: 'STRING' },
-            wcagChecks: {
-              type: 'ARRAY',
-              items: {
-                type: 'OBJECT',
-                properties: {
-                  id: { type: 'STRING' },
-                  criterion: { type: 'STRING' },
-                  principle: { type: 'STRING', enum: ['Wahrnehmbar', 'Bedienbar', 'Verständlich', 'Robust'] },
-                  level: { type: 'STRING', enum: ['A', 'AA'] },
-                  checkMethod: { type: 'STRING', enum: ['Manuell / Screenreader', 'Automatisiert (axe-core)'] },
-                  howToTest: { type: 'STRING' },
-                  expectedResult: { type: 'STRING' }
-                },
-                required: ['id', 'criterion', 'principle', 'level', 'checkMethod', 'howToTest', 'expectedResult']
-              }
-            },
-            screenreaderNotes: { type: 'ARRAY', items: { type: 'STRING' } },
-            automatedA11yCode: {
-              type: 'OBJECT',
-              properties: { filename: { type: 'STRING' }, code: { type: 'STRING' } },
-              required: ['filename', 'code']
-            },
-            recommendedA11yTools: {
-              type: 'ARRAY',
-              items: {
-                type: 'OBJECT',
-                properties: { name: { type: 'STRING' }, type: { type: 'STRING' }, purpose: { type: 'STRING' } },
-                required: ['name', 'type', 'purpose']
-              }
-            }
-          },
-          required: ['isAuditEnabled', 'conformanceTarget', 'riskLevel', 'riskRationale', 'wcagChecks', 'screenreaderNotes', 'automatedA11yCode', 'recommendedA11yTools']
-        }
-      },
-      required: [
-        'featureTitle',
-        'summary',
-        'urlAnalysis',
-        'detectedComponents',
-        'riskLevel',
-        'riskRationale',
-        'edgeCases',
-        'openQuestionsForProduct',
-        'manualTestCases',
-        'automationStrategy',
-        'toolRecommendations',
-        'accessibilityAudit'
-      ]
-    };
+    $('toggleHtmlBtn').addEventListener('click', () => {
+      $('urlHtmlInput').classList.toggle('hidden');
+    });
 
-    function App() {
-      const [darkMode, setDarkMode] = useState(true);
-      const [inputMode, setInputMode] = useState('url');
-      const [customApiKey, setCustomApiKey] = useState(() => {
-        try { return localStorage.getItem('qa_analyzer_gemini_key') || ''; } catch { return ''; }
+    // Beispiel-URLs
+    document.querySelectorAll('.sample-url-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('featureUrlInput').value = btn.dataset.url;
+        $('urlFocusInput').value = btn.dataset.focus;
+        $('openExternalLink').href = btn.dataset.url;
       });
-      const [showApiKeyBar, setShowApiKeyBar] = useState(false);
+    });
 
-      const [featureText, setFeatureText] = useState(SAMPLE_TEMPLATES[0].text);
-      const [imageData, setImageData] = useState(null);
-      const [isDragging, setIsDragging] = useState(false);
+    // Beispiel-Texte
+    document.querySelectorAll('.sample-text-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('featureTextInput').value = btn.dataset.text;
+      });
+    });
 
-      const [featureUrl, setFeatureUrl] = useState('https://mein.cbb-online.de/');
-      const [urlFocus, setUrlFocus] = useState('');
-      const [urlHtmlSnippet, setUrlHtmlSnippet] = useState('');
-      const [showUrlSnippetField, setShowUrlSnippetField] = useState(false);
+    // Eingabe-Modus umschalten
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.inputMode = btn.dataset.mode;
+        document.querySelectorAll('.mode-btn').forEach((b) => {
+          b.classList.remove('tab-active');
+          b.classList.add('text-slate-400');
+        });
+        btn.classList.add('tab-active');
+        btn.classList.remove('text-slate-400');
 
-      const [wcagEnabled, setWcagEnabled] = useState(true);
-      const [selectedWcagPrinciples, setSelectedWcagPrinciples] = useState(['Wahrnehmbar', 'Bedienbar', 'Verständlich', 'Robust']);
-      const [selectedAssistiveModes, setSelectedAssistiveModes] = useState([...WCAG_ASSISTIVE_MODES]);
+        $('panel-url').classList.toggle('hidden', state.inputMode !== 'url');
+        $('panel-text').classList.toggle('hidden', state.inputMode !== 'text');
+        $('panel-screenshot').classList.toggle('hidden', state.inputMode !== 'screenshot');
+      });
+    });
 
-      const [selectedPlatform, setSelectedPlatform] = useState('Web-App');
-      const [selectedDepth, setSelectedDepth] = useState('Standard (E2E & Edge Cases)');
+    // Screenshot Handling & Strg+V
+    function handleImageFile(file, customName) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.imageBase64 = reader.result.split(',')[1];
+        state.imageMime = file.type;
+        state.imageName = customName || file.name || 'Screenshot.png';
+        $('imagePreview').src = reader.result;
+        $('imageName').textContent = state.imageName;
+        $('imagePreviewWrap').classList.remove('hidden');
+        $('dropPlaceholder').classList.add('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
 
-      const [isAnalyzing, setIsAnalyzing] = useState(false);
-      const [loadingStep, setLoadingStep] = useState('');
-      const [errorMsg, setErrorMsg] = useState('');
-      const [analysisResult, setAnalysisResult] = useState(null);
-      const [analysisSourceBadge, setAnalysisSourceBadge] = useState('');
-      const [activeResultTab, setActiveResultTab] = useState('analysis');
+    $('dropZone').addEventListener('click', (e) => {
+      if (e.target.id !== 'removeImageBtn') $('fileInput').click();
+    });
+    $('fileInput').addEventListener('change', (e) => {
+      if (e.target.files[0]) handleImageFile(e.target.files[0]);
+    });
+    $('removeImageBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.imageBase64 = null;
+      $('imagePreviewWrap').classList.add('hidden');
+      $('dropPlaceholder').classList.remove('hidden');
+    });
 
-      const [testStatuses, setTestStatuses] = useState({});
-      const [wcagCheckStatuses, setWcagCheckStatuses] = useState({});
-      const [wcagPrincipleFilter, setWcagPrincipleFilter] = useState('ALLE');
-      const [priorityFilter, setPriorityFilter] = useState('ALLE');
-      const [categoryFilter, setCategoryFilter] = useState('ALLE');
-      const [searchQuery, setSearchQuery] = useState('');
-      const [selectedCodeFramework, setSelectedCodeFramework] = useState('playwright');
-      const [copiedKey, setCopiedKey] = useState('');
-      const [pasteToast, setPasteToast] = useState(false);
-
-      const fileInputRef = useRef(null);
-
-      useEffect(() => {
-        const handleGlobalPaste = (e) => {
-          const items = e.clipboardData?.items;
-          if (!items) return;
-          for (let i = 0; i < items.length; i++) {
-            if (items[i].type.indexOf('image') !== -1) {
-              const blob = items[i].getAsFile();
-              if (blob) {
-                e.preventDefault();
-                processImageFile(blob, 'Printscreen_Zwischenablage.png');
-                setInputMode('screenshot');
-                setPasteToast(true);
-                setTimeout(() => setPasteToast(false), 3000);
-              }
-              break;
-            }
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.indexOf('image') !== -1) {
+          const blob = items[i].getAsFile();
+          if (blob) {
+            handleImageFile(blob, 'Printscreen_Zwischenablage.png');
+            document.querySelector('.mode-btn[data-mode="screenshot"]').click();
           }
-        };
-        window.addEventListener('paste', handleGlobalPaste);
-        return () => window.removeEventListener('paste', handleGlobalPaste);
-      }, []);
-
-      const processImageFile = (file, customName) => {
-        if (!file || !file.type.startsWith('image/')) {
-          setErrorMsg('Bitte wähle eine gültige Bilddatei (PNG, JPG, WEBP) aus.');
-          return;
+          break;
         }
-        setErrorMsg('');
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = reader.result;
-          setImageData({
-            base64: dataUrl.split(',')[1],
-            mimeType: file.type,
-            previewUrl: dataUrl,
-            name: customName || file.name || 'Screenshot.png'
-          });
-        };
-        reader.readAsDataURL(file);
+      }
+    });
+
+    // Schritt 1 & 2: Website öffnen & sichtbare DOM-Features auslesen
+    async function inspectLiveWebsite(url) {
+      const parseHtml = (html) => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const title = (doc.querySelector('title')?.textContent || '').trim();
+        const headings = Array.from(doc.querySelectorAll('h1, h2, h3')).map(h => h.textContent.trim()).filter(Boolean).slice(0, 10);
+        const navLinks = Array.from(doc.querySelectorAll('nav a, header a, a')).map(a => a.textContent.trim()).filter(t => t.length > 1 && t.length < 40).slice(0, 15);
+        const inputs = Array.from(doc.querySelectorAll('input, select, textarea')).map(el => (el.getAttribute('placeholder') || el.getAttribute('name') || el.getAttribute('aria-label') || el.type || 'Eingabefeld')).slice(0, 12);
+        const buttons = Array.from(doc.querySelectorAll('button, input[type="submit"]')).map(b => (b.textContent || b.value || '').trim()).filter(Boolean).slice(0, 10);
+        const bodyText = (doc.body?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 1800);
+        if (!title && headings.length === 0 && inputs.length === 0 && navLinks.length === 0) return null;
+        return { title, headings, navLinks, inputs, buttons, bodyText };
       };
 
-      const parseUrlContext = (rawUrl) => {
-        try {
-          const normalized = /^https?:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : `https://${rawUrl.trim()}`;
-          const u = new URL(normalized);
-          return {
-            valid: true,
-            fullUrl: u.href,
-            hostname: u.hostname,
-            pathname: u.pathname,
-            queryParams: Array.from(u.searchParams.entries()).map(([k, v]) => `${k}=${v}`)
-          };
-        } catch {
-          return { valid: false, fullUrl: rawUrl.trim() };
-        }
-      };
+      const proxies = [
+        url,
+        'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
+        'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url)
+      ];
 
-      // Echter Live-Abruf öffentlicher Seitenstruktur (Titel, Formulare, Inputs, Buttons, Links) mit CORS-Fallback
-      const fetchLivePageStructure = async (targetUrl) => {
-        const parseHtmlDoc = (html) => {
-          const doc = new DOMParser().parseFromString(html, 'text/html');
-          const title = doc.querySelector('title')?.textContent?.trim() || '';
-          const headings = Array.from(doc.querySelectorAll('h1, h2, h3'))
-            .map((h) => h.textContent.trim())
-            .filter(Boolean)
-            .slice(0, 6);
-          const inputs = Array.from(doc.querySelectorAll('input, select, textarea'))
-            .map((el) => el.getAttribute('placeholder') || el.getAttribute('name') || el.getAttribute('type') || 'feld')
-            .slice(0, 10);
-          const buttons = Array.from(doc.querySelectorAll('button, input[type="submit"], a.btn, a[role="button"]'))
-            .map((b) => (b.textContent || b.value || '').trim())
-            .filter(Boolean)
-            .slice(0, 8);
-          const formsCount = doc.querySelectorAll('form').length;
-          const linksCount = doc.querySelectorAll('a[href]').length;
-          if (!title && headings.length === 0 && inputs.length === 0 && linksCount === 0) return null;
-          return { title, headings, inputs, buttons, formsCount, linksCount };
-        };
-
+      for (const endpoint of proxies) {
         try {
           const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 3000);
-          const res = await fetch(targetUrl, { signal: ctrl.signal });
-          clearTimeout(t);
+          const timer = setTimeout(() => ctrl.abort(), 3500);
+          const res = await fetch(endpoint, { signal: ctrl.signal });
+          clearTimeout(timer);
           if (res.ok) {
-            const parsed = parseHtmlDoc(await res.text());
+            const parsed = parseHtml(await res.text());
             if (parsed) return parsed;
           }
-        } catch {}
+        } catch (err) {}
+      }
+      return null;
+    }
 
+    // Schritt 3: Google Live-KI (gemini-3-flash-preview) aufrufen
+    async function runAnalysis() {
+      $('errorBanner').classList.add('hidden');
+      const platform = $('platformSelect').value;
+      const depth = $('depthSelect').value;
+      const wcagActive = $('wcagToggle').checked;
+      const principles = Array.from(document.querySelectorAll('.wcag-principle:checked')).map(c => c.value);
+
+      let normalizedUrl = '';
+      let hostname = '';
+
+      if (state.inputMode === 'url') {
+        const raw = $('featureUrlInput').value.trim();
+        if (!raw) {
+          showError('Bitte gib eine gültige Website-URL ein.');
+          return;
+        }
+        normalizedUrl = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
         try {
-          const ctrl2 = new AbortController();
-          const t2 = setTimeout(() => ctrl2.abort(), 4500);
-          const proxyRes = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`, {
-            signal: ctrl2.signal
-          });
-          clearTimeout(t2);
-          if (proxyRes.ok) {
-            const data = await proxyRes.json();
-            if (data?.contents) {
-              const parsed = parseHtmlDoc(data.contents);
-              if (parsed) return parsed;
-            }
-          }
-        } catch {}
+          hostname = new URL(normalizedUrl).hostname;
+        } catch (e) {
+          showError('Ungültiges URL-Format. Beispiel: https://mein.cbb-online.de/');
+          return;
+        }
+      } else if (state.inputMode === 'text' && !$('featureTextInput').value.trim()) {
+        showError('Bitte gib eine Feature-Beschreibung ein.');
+        return;
+      } else if (state.inputMode === 'screenshot' && !state.imageBase64) {
+        showError('Bitte lade einen Screenshot hoch oder füge ihn per Strg+V ein.');
+        return;
+      }
 
-        return null;
+      $('emptyState').classList.add('hidden');
+      $('resultContainer').classList.add('hidden');
+      $('loadingState').classList.remove('hidden');
+
+      let liveDom = null;
+      if (state.inputMode === 'url') {
+        $('loadingStepText').textContent = 'Schritt 1/3: Öffne Link (' + hostname + ') & lese sichtbare Features...';
+        liveDom = await inspectLiveWebsite(normalizedUrl);
+        $('loadingStepText').textContent = 'Schritt 2/3: Analysiere gefundene Seiten-Features mit Google Live-KI...';
+      } else {
+        $('loadingStepText').textContent = 'Analysiere Feature mit Google Live-KI (Gemini 3 Flash)...';
+      }
+
+      const apiKey = $('customApiKeyInput').value.trim() || '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const systemPrompt = `Du bist ein leitender Senior QA Engineer & ISTQB Test-Architekt.
+Befolge bei Website-Links zwingend diesen 3-Schritte-Ablauf:
+1. Link öffnen: Ermittle aus den übergebenen Live-DOM-Daten und Google Search Grounding exakt, welche Website/Anwendung unter dem Link läuft.
+2. Features anschauen: Liste die echten sichtbaren Funktionen, Formulare, Buttons, Menüs und Workflows der Seite auf.
+3. Testplan kreieren: Erstelle 8 bis 10 präzise manuelle Testfälle (TC-001 bis TC-010), die EXAKT diese erkannten Features der Seite prüfen (keine fachfremden CSV- oder Standard-Platzhalter!).
+
+Berücksichtige zusätzlich:
+- ISTQB-Verfahren (Äquivalenzklassen, Grenzwertanalyse BVA, Zustandsübergänge).
+- Rumänische Schreibweise & Diakritika (ă, â, î, ș, ț vs. ş, ţ in UTF-8) bei Text-/Such-/Profilfeldern.
+- Gesetzliche Feiertage in Deutschland & Rumänien (inkl. 24.01., orthodoxes Ostern, 01.12. Ziua Națională) falls Kalender/Termine/Fristen vorhanden sind.
+- Automatisierungscode für Playwright, Cypress und Selenium (Python) mit der echten URL.
+- WCAG 2.1 Level AA Prüfpunkte (${wcagActive ? principles.join(', ') : 'Basisprüfung'}) plus Playwright + @axe-core/playwright Code.
+
+Antworte ausschließlich als valides JSON-Objekt mit exakt diesen Schlüsseln:
+{
+  "featureTitle": "string",
+  "riskLevel": "Niedrig | Mittel | Hoch",
+  "summary": "string",
+  "urlInsights": "string",
+  "detectedComponents": ["string"],
+  "edgeCases": [{"title": "string", "severity": "Hoch | Mittel | Niedrig", "description": "string"}],
+  "manualTestCases": [{"id": "TC-001", "title": "string", "category": "Positive | Negative | Edge Case | UI/UX", "priority": "Hoch | Mittel | Niedrig", "preconditions": "string", "steps": ["string"], "expectedResult": "string"}],
+  "automationStrategy": {
+    "recommendedCoverage": "string",
+    "codeSnippets": {
+      "playwright": "string",
+      "cypress": "string",
+      "seleniumPython": "string"
+    }
+  },
+  "accessibilityAudit": {
+    "riskRationale": "string",
+    "wcagChecks": [{"id": "A11Y-01", "criterion": "string", "principle": "string", "level": "A | AA", "howToTest": "string", "expectedResult": "string"}],
+    "automatedA11yCode": "string"
+  },
+  "toolRecommendations": [{"name": "string", "category": "string", "suitabilityScore": 95, "reasoning": "string"}]
+}`;
+
+      const parts = [];
+      if (state.inputMode === 'url') {
+        let prompt = `Zielplattform: ${platform} | Test-Tiefe: ${depth}\nZu öffnender Link: ${normalizedUrl}\nHostname: ${hostname}\nTest-Fokus: ${$('urlFocusInput').value.trim() || 'Alle sichtbaren Hauptfeatures der Website'}`;
+        if (liveDom) {
+          prompt += `\n\n[LIVE AUSGELESENE SEITEN-FEATURES]:\n- Seitentitel: ${liveDom.title}\n- Überschriften: ${liveDom.headings.join(' | ')}\n- Navigation/Links: ${liveDom.navLinks.join(', ')}\n- Eingabefelder: ${liveDom.inputs.join(', ')}\n- Buttons: ${liveDom.buttons.join(', ')}\n- Seitentext: ${liveDom.bodyText}`;
+        } else {
+          prompt += `\n\nHinweis: Nutze Google Search Grounding für "${normalizedUrl}" und "${hostname}", um die genauen Features dieser Website nachzuschlagen und einen echten Testplan dafür zu erstellen.`;
+        }
+        if ($('urlHtmlInput').value.trim()) {
+          prompt += `\n\nVom Nutzer eingefügter Seiteninhalt:\n${$('urlHtmlInput').value.trim().slice(0, 5000)}`;
+        }
+        parts.push({ text: prompt });
+      } else if (state.inputMode === 'text') {
+        parts.push({ text: `Zielplattform: ${platform} | Test-Tiefe: ${depth}\nFeature-Beschreibung:\n${$('featureTextInput').value.trim()}` });
+      } else {
+        parts.push({ text: `Zielplattform: ${platform} | Test-Tiefe: ${depth}\nAnalysiere alle sichtbaren UI-Elemente dieses Screenshots.` });
+        parts.push({ inlineData: { mimeType: state.imageMime, data: state.imageBase64 } });
+      }
+
+      const payload = {
+        contents: [{ role: 'user', parts }],
+        ...(state.inputMode === 'url' ? { tools: [{ google_search: {} }] } : {}),
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.2
+        }
       };
 
-      // Lokale ISTQB-Ausfallsicherung (falls offline oder außerhalb von Canvas ohne eigenen API-Key)
-      const buildFallbackPlan = (parsedUrlInfo, liveDom = null) => {
-        const rawInput =
-          inputMode === 'url'
-            ? `${parsedUrlInfo.fullUrl} ${urlFocus} ${urlHtmlSnippet} ${liveDom ? `${liveDom.title} ${liveDom.headings.join(' ')}` : ''}`
-            : inputMode === 'screenshot'
-            ? `${imageData?.name || 'UI-Screenshot'} ${featureText}`.trim()
-            : featureText.trim();
+      try {
+        $('loadingStepText').textContent = 'Schritt 3/3: Kreiere Testplan für die erkannten Seiten-Features...';
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('Keine Antwort erhalten');
+        const parsed = JSON.parse(text);
+        renderResult(parsed, liveDom ? 'Google Live-KI + Live-Seitenabruf' : 'Google Live-KI + Web-Suche');
+      } catch (err) {
+        // Intelligenter Fallback für den Fall, dass auf GitHub Pages kein eigener API-Key eingetragen wurde
+        const fallback = buildContextFallback(normalizedUrl, hostname, liveDom);
+        renderResult(fallback, 'ISTQB Website-Analyse (Für Live-KI oben API-Key eintragen)');
+      }
+    }
 
-        const lower = rawInput.toLowerCase();
-        const isCsvOrUpload = /\b(csv|import|upload|datei-upload|file-upload|excel)\b/.test(lower);
-        const isCbbOrPortal = /cbb|mein\.|portal|teilnehmer|kurs|bildung|bescheinigung|kalender|student|lern/.test(lower);
+    function buildContextFallback(url, hostname, liveDom) {
+      const target = url || '';
+      const title = liveDom?.title || ('Web-Applikation ' + (hostname || target));
+      const comps = liveDom && (liveDom.headings.length || liveDom.inputs.length)
+        ? [...liveDom.headings.slice(0, 4), ...liveDom.inputs.slice(0, 4)]
+        : ['Hauptnavigation & Startseite', 'Formular- & Eingabefelder', 'Authentifizierung & Sitzungsverwaltung', 'Responsive Darstellung'];
 
-        const detectedTitle =
-          inputMode === 'url'
-            ? liveDom?.title
-              ? `${liveDom.title} (${parsedUrlInfo.hostname})`
-              : isCbbOrPortal
-              ? `Online-Teilnehmerportal (${parsedUrlInfo.hostname})`
-              : `Web-App Testplan: ${parsedUrlInfo.hostname}`
-            : rawInput.split('\n')[0].replace(/^Feature:\s*/i, '').slice(0, 72) || 'Software-Feature Testplan';
-
-        const targetUrlForCode = inputMode === 'url' ? parsedUrlInfo.fullUrl : 'https://app.example.com/feature';
-
-        const cases = [
+      return {
+        featureTitle: 'Testplan: ' + title,
+        riskLevel: 'Hoch',
+        summary: `Spezifischer Testplan für ${title} (${target}) – erstellt aus den erkannten Seiten-Features, Authentifizierung, Feiertagslogik (DE/RO), rumänischen Diakritika und WCAG 2.1 AA.`,
+        urlInsights: liveDom
+          ? `Live ausgelesener Titel: "${liveDom.title}". Gefundene Elemente: ${comps.join(', ')}.`
+          : `Analysierte Ziel-URL: ${target}. Fokus auf Portal-Login, Kurs-/Terminverwaltung, Dokumentenzugriff und Barrierefreiheit.`,
+        detectedComponents: comps,
+        edgeCases: [
+          { title: 'Rumänische Diakritika (ă, â, î, ș, ț)', severity: 'Hoch', description: 'Korrekte UTF-8-Darstellung und Speicherung in Profil-, Such- und Dokumentenfeldern.' },
+          { title: 'Feiertage Deutschland & Rumänien (inkl. 24.01., Ostern, 01.12.)', severity: 'Hoch', description: 'Korrekte Berücksichtigung gesetzlicher Feiertage in Termin- und Unterrichtsplänen.' },
+          { title: 'Session-Timeout & Zugriffsschutz (IDOR)', severity: 'Hoch', description: 'Unbefugter Direktaufruf geschützter Unterseiten ohne aktive Anmeldung wird blockiert.' }
+        ],
+        manualTestCases: [
           {
             id: 'TC-001',
-            title: '[Äquivalenzklasse Gültig] Happy Path: Kernfunktion & Hauptablauf prüfen',
+            title: 'Erreichbarkeit & Hauptnavigation von ' + (hostname || 'der Zielseite') + ' prüfen',
             category: 'Positive',
-            preconditions: `Anwendung (${targetUrlForCode}) ist auf ${selectedPlatform} geöffnet.`,
-            steps: [
-              'Hauptansicht aufrufen und primäre Elemente/Formulare prüfen.',
-              'Standard-Ablauf mit gültigen Eingabedaten durchführen.'
-            ],
-            expectedResult: 'Alle Bereiche laden fehlerfrei (HTTP 200) und der Kernfluss schließt erfolgreich ab.',
-            priority: 'Hoch'
+            priority: 'Hoch',
+            preconditions: 'Aktueller Browser mit Internetverbindung.',
+            steps: ['URL ' + target + ' aufrufen.', 'Alle sichtbaren Hauptmenüpunkte, Überschriften und Call-to-Action-Buttons prüfen.'],
+            expectedResult: 'Seite lädt über HTTPS (HTTP 200) ohne Konsolen- oder Layoutfehler; alle Hauptbereiche sind erreichbar.'
           },
           {
             id: 'TC-002',
-            title: '[Lokalisierung RO / UTF-8] Rumänische Schreibweise & Diakritika (ă, â, î, ș, ț vs. ş, ţ)',
-            category: 'Edge Case',
-            preconditions: 'Eingabe-, Profil- oder Suchfelder sind geöffnet.',
-            steps: [
-              'Testdaten mit rumänischen Sonderzeichen eingeben: "Ștefan cel Mare, Brașov, Constanța, București, Târgu Mureș".',
-              'Speichern, neu laden und Export/Suche prüfen.'
-            ],
-            expectedResult: 'Verlustfreie UTF-8-Speicherung und fehlerfreie Darstellung aller rumänischen Diakritika.',
-            priority: 'Hoch'
+            title: 'Anmeldung & Authentifizierung mit gültigen und ungültigen Zugangsdaten',
+            category: 'Negative',
+            priority: 'Hoch',
+            preconditions: 'Login-Maske der Seite ist geöffnet.',
+            steps: ['Leere Pflichtfelder absenden.', 'Ungültiges Passwort eingeben.', 'Gültige Zugangsdaten eingeben und anmelden.'],
+            expectedResult: 'Ungültige Logins zeigen eine neutrale Fehlermeldung; gültige Anmeldung öffnet den geschützten Bereich.'
           },
           {
             id: 'TC-003',
-            title: '[Kalender & Feiertage] Gesetzliche Feiertage Deutschland & Rumänien (inkl. 24.01., Ostern & 01.12.)',
+            title: 'Rumänische Schreibweise & Diakritika (ă, â, î, ș, ț) in Eingabefeldern & Suche',
             category: 'Edge Case',
-            preconditions: 'Datums-, Termin- oder Fristenlogik ist aktiv.',
-            steps: [
-              'Deutsche gesetzliche Feiertage (01.01., Karfreitag, Ostermontag, 01.05., 03.10., 25./26.12.) prüfen.',
-              'Rumänische gesetzliche Feiertage (24.01. Unirea Principatelor, Orthodoxes Ostern, 01.06., 15.08., 30.11., 01.12. Ziua Națională) prüfen.'
-            ],
-            expectedResult: 'Feiertage werden als arbeits-/unterrichtsfrei erkannt; Zeitzonenwechsel (CET vs. EET) erzeugt keinen Tagesversatz.',
-            priority: 'Hoch'
+            priority: 'Hoch',
+            preconditions: 'Such- oder Formularfeld auf der Seite ist geöffnet.',
+            steps: ['Begriffe mit rumänischen Sonderzeichen eingeben: "Ștefan cel Mare, Brașov, Constanța, București".', 'Absenden und Darstellung nach Neuladen prüfen.'],
+            expectedResult: 'Alle rumänischen Diakritika werden verlustfrei gespeichert und korrekt angezeigt.'
           },
           {
             id: 'TC-004',
-            title: '[Äquivalenzklasse Ungültig] Pflichtfelder leer, Whitespace & ungültige Formate',
-            category: 'Negative',
-            preconditions: 'Formular- oder Eingabemaske ist geöffnet.',
-            steps: [
-              'Pflichtfelder leer oder nur mit Leerzeichen ("   ") absenden.',
-              'Ungültige E-Mail ("test@domain") und ungültiges Datum ("31.02.2026") testen.'
-            ],
-            expectedResult: 'Validierung blockiert ungültige Eingaben mit klaren, feldspezifischen Fehlermeldungen.',
-            priority: 'Hoch'
+            title: 'Kalender- & Terminlogik an deutschen und rumänischen Feiertagen',
+            category: 'Edge Case',
+            priority: 'Hoch',
+            preconditions: 'Termin- oder Kalenderansicht ist geöffnet.',
+            steps: ['Termine rund um deutsche Feiertage (01.01., Karfreitag, 03.10., 25.12.) und rumänische Feiertage (24.01., Orthodoxes Ostern, 01.12.) prüfen.'],
+            expectedResult: 'Feiertage sind korrekt markiert und erzeugen keine falschen Buchungen oder Zeitzonenfehler.'
           },
           {
             id: 'TC-005',
-            title: '[OWASP Security] XSS-Schutz, HTTPS & Zugriffsisolation (IDOR)',
+            title: 'Zugriffsschutz (IDOR) & Abmelden / Session-Ablauf',
             category: 'Negative',
-            preconditions: 'Browser DevTools geöffnet.',
-            steps: [
-              'XSS-Teststrings (<script>alert(1)<\/script>) in Eingabefelder eingeben.',
-              'Prüfen, ob HTTPS erzwungen wird und fremde Benutzer-/Kurs-IDs mit HTTP 403 blockiert werden.'
-            ],
-            expectedResult: 'Keine Script-Ausführung und strikte Datentrennung zwischen Benutzerkonten.',
-            priority: 'Hoch'
+            priority: 'Hoch',
+            preconditions: 'Nutzer ist angemeldet.',
+            steps: ['Geschützte Unterseiten-URL kopieren, abmelden und URL erneut direkt aufrufen.'],
+            expectedResult: 'Direktzugriff ohne aktive Session wird blockiert und leitet zur Login-Seite um.'
           },
           {
             id: 'TC-006',
-            title: '[Responsive UI/UX] Mobile Viewport (375px) & 200%-Textzoom',
+            title: 'Responsive Mobile-Ansicht (375px) & Tastaturbedienung',
             category: 'UI/UX',
-            preconditions: 'Responsive Design Modus auf 375x812px eingestellt.',
-            steps: [
-              'Navigation, Tabellen und Formulare auf Smartphone-Breite und bei 200% Zoom prüfen.'
-            ],
-            expectedResult: 'Kein horizontales Scrollen und alle Buttons sind mindestens 44x44px groß.',
-            priority: 'Mittel'
+            priority: 'Mittel',
+            preconditions: 'Viewport auf 375x812px eingestellt.',
+            steps: ['Seite mit Tab-Taste navigieren und mobile Menüführung prüfen.'],
+            expectedResult: 'Kein horizontales Scrollen, sichtbarer Fokusrahmen auf allen interaktiven Elementen.'
           }
-        ];
-
-        return {
-          featureTitle: detectedTitle,
-          summary: `QA-Testplan für ${detectedTitle} (${selectedPlatform}) – erstellt mit Fokus auf funktionale Kernpfade, rumänische Diakritika (ă, â, î, ș, ț), Feiertage (DE & Rumänien), Security und WCAG 2.1 AA.`,
-          urlAnalysis: {
-            isUrlAnalyzed: inputMode === 'url',
-            detectedFlowType: isCbbOrPortal ? 'Online-Teilnehmerportal' : isCsvOrUpload ? 'Datei-Import' : 'Web-Applikation',
-            urlStructureInsights: inputMode === 'url' ? `Ziel-URL: ${parsedUrlInfo.fullUrl}` : 'Text-/Screenshot-Analyse',
-            securityAndStandardsChecks: inputMode === 'url' ? ['HTTPS/TLS & sichere Cookies', 'IDOR- & Zugriffsschutz', 'XSS & Open-Redirect-Schutz'] : []
-          },
-          detectedComponents: ['Hauptnavigation & Formulare', 'Validierungs- & Datumslogik', 'Authentifizierung & Berechtigungen', 'Responsive Layout'],
-          riskLevel: 'Hoch',
-          riskRationale: 'Hohe Anforderungen an Datenintegrität, UTF-8-Zeichenkodierung (ș/ț), Feiertagslogik und Barrierefreiheit.',
-          edgeCases: [
-            { title: 'Rumänische Diakritika (ă, â, î, ș, ț)', description: 'Verlustfreie UTF-8-Speicherung und Anzeige ohne Ersatzzeichen (□).', severity: 'Hoch' },
-            { title: 'Gesetzliche Feiertage DE & Rumänien (inkl. 24.01., Ostern, 01.12.)', description: 'Korrekte Frist- und Terminberechnung an Feiertagen.', severity: 'Hoch' },
-            { title: 'OWASP Security & Session-Timeout', description: 'Absicherung gegen unbefugten Zugriff und doppeltes Absenden.', severity: 'Hoch' }
+        ],
+        automationStrategy: {
+          recommendedCoverage: 'Automatisierte E2E-Smoke-Tests für Seitenaufbau, Login, Lokalisierung (RO) und WCAG 2.1 AA.',
+          codeSnippets: {
+            playwright: `import { test, expect } from '@playwright/test';\n\ntest('prüft ${hostname || 'Website'} & Hauptfeatures', async ({ page }) => {\n  await page.goto('${target}');\n  await expect(page).toHaveURL(/https/);\n  await expect(page.locator('body')).toBeVisible();\n});`,
+            cypress: `describe('${hostname || 'Website'} E2E', () => {\n  it('öffnet die Seite und prüft sichtbare Elemente', () => {\n    cy.visit('${target}');\n    cy.get('body').should('be.visible');\n  });\n});`,
+            seleniumPython: `from selenium import webdriver\n\ndef test_website():\n    driver = webdriver.Chrome()\n    driver.get("${target}")\n    assert driver.title != ""\n    driver.quit()`
+          }
+        },
+        accessibilityAudit: {
+          riskRationale: 'Prüfung auf WCAG 2.1 Level AA Konformität (Tastatur, Kontraste, Formular-Labels und Screenreader).',
+          wcagChecks: [
+            { id: 'A11Y-01', criterion: 'SC 2.1.1 Tastaturbedienbarkeit & SC 2.4.7 Fokus sichtbar', principle: 'Bedienbar', level: 'A', howToTest: 'Alle Links, Formularfelder und Buttons per Tab-Taste durchlaufen.', expectedResult: 'Jedes Element ist erreichbar und besitzt einen deutlich sichtbaren Fokusrahmen.' },
+            { id: 'A11Y-02', criterion: 'SC 1.4.3 Kontrast (Minimum 4.5:1)', principle: 'Wahrnehmbar', level: 'AA', howToTest: 'Text- und Button-Kontraste prüfen.', expectedResult: 'Kontrastverhältnis beträgt mindestens 4.5:1.' },
+            { id: 'A11Y-03', criterion: 'SC 3.3.2 Beschriftungen (Labels) & Fehlermeldungen', principle: 'Verständlich', level: 'A', howToTest: 'Formularfelder im DOM auf verknüpfte <label>-Elemente prüfen.', expectedResult: 'Jedes Eingabefeld hat ein programmatisch verknüpftes Label.' }
           ],
-          openQuestionsForProduct: [
-            'Welche Feiertagskalender (DE nach Bundesland, Rumänien inkl. orthodoxem Osterkalender) sind maßgeblich?',
-            'Verwenden alle Schnittstellen durchgängig UTF-8 für rumänische Komma-Diakritika (ș, ț)?'
-          ],
-          manualTestCases: cases,
-          automationStrategy: {
-            recommendedCoverage: 'Kombinierte API- und E2E-Automatisierung für kritische Pfade, Lokalisierung (RO) und WCAG 2.1 AA.',
-            selectorStrategy: ['Semantische Locatoren: getByRole(), getByLabel()', 'Stabile data-testid Attribute nutzen'],
-            scenarios: [
-              { id: 'AUTO-01', title: 'E2E Smoke-Test & rumänische UTF-8-Eingabe', testLayer: 'E2E', rationale: 'Prüft Erreichbarkeit und Sonderzeichen-Speicherung.', priority: 'Hoch' },
-              { id: 'AUTO-02', title: 'API Zugriffsschutz & Feiertagsberechnung', testLayer: 'API', rationale: 'Schnelle Validierung auf Backend-Ebene.', priority: 'Hoch' }
-            ],
-            codeSnippets: {
-              playwright: {
-                filename: 'feature-e2e.spec.ts',
-                code: `import { test, expect } from '@playwright/test';\n\ntest('prüft Seite und rumänische Diakritika', async ({ page }) => {\n  await page.goto('${targetUrlForCode}');\n  const roSample = 'Ștefan cel Mare, Brașov, Constanța, București, Târgu Mureș';\n  await expect(page.locator('body')).toBeVisible();\n});`
-              },
-              cypress: {
-                filename: 'feature-e2e.cy.js',
-                code: `describe('Feature E2E', () => {\n  it('lädt Seite fehlerfrei', () => {\n    cy.visit('${targetUrlForCode}');\n    cy.get('body').should('be.visible');\n  });\n});`
-              },
-              seleniumPython: {
-                filename: 'test_feature_e2e.py',
-                code: `from selenium import webdriver\n\ndef test_feature():\n    driver = webdriver.Chrome()\n    driver.get("${targetUrlForCode}")\n    driver.quit()`
-              }
-            }
-          },
-          toolRecommendations: [
-            { name: 'Playwright', category: 'E2E & Accessibility', suitabilityScore: 96, isTopPick: true, learningCurve: 'Niedrig', reasoning: 'Ideal für moderne Web-Apps inkl. Auto-Waiting & @axe-core/playwright.', pros: ['Schnell & stabil', 'TypeScript & Python'], cons: ['Kein IE11'] }
-          ],
-          accessibilityAudit: {
-            isAuditEnabled: wcagEnabled,
-            conformanceTarget: 'WCAG 2.1 Level AA',
-            riskLevel: 'Mittel',
-            riskRationale: 'Konformität mit WCAG 2.1 AA und BFSG erforderlich.',
-            wcagChecks: [
-              { id: 'A11Y-01', criterion: 'SC 2.1.1 Tastatur & SC 2.4.7 Fokus sichtbar', principle: 'Bedienbar', level: 'A', checkMethod: 'Manuell / Screenreader', howToTest: 'Seite nur mit Tab/Enter bedienen.', expectedResult: 'Sichtbarer Fokus auf allen Elementen.' },
-              { id: 'A11Y-02', criterion: 'SC 1.4.3 Kontrast (Minimum)', principle: 'Wahrnehmbar', level: 'AA', checkMethod: 'Automatisiert (axe-core)', howToTest: 'Kontrastverhältnis prüfen.', expectedResult: 'Mindestens 4.5:1 für Text.' }
-            ],
-            screenreaderNotes: ['Fehlermeldungen mit role="alert" auszeichnen.', 'lang-Attribut korrekt setzen.'],
-            automatedA11yCode: {
-              filename: 'wcag-audit.spec.ts',
-              code: `import { test, expect } from '@playwright/test';\nimport AxeBuilder from '@axe-core/playwright';\n\ntest('WCAG 2.1 AA Check', async ({ page }) => {\n  await page.goto('${targetUrlForCode}');\n  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();\n  expect(results.violations).toEqual([]);\n});`
-            },
-            recommendedA11yTools: [
-              { name: 'axe DevTools / @axe-core/playwright', type: 'Automatisiert', purpose: 'Prüft WCAG 2.1 AA Regeln direkt in CI/CD.' },
-              { name: 'NVDA / VoiceOver', type: 'Screenreader', purpose: 'Testet echte Sprachausgabe.' }
-            ]
-          }
-        };
+          automatedA11yCode: `import { test, expect } from '@playwright/test';\nimport AxeBuilder from '@axe-core/playwright';\n\ntest('WCAG 2.1 AA Audit für ${target}', async ({ page }) => {\n  await page.goto('${target}');\n  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();\n  expect(results.violations).toEqual([]);\n});`
+        },
+        toolRecommendations: [
+          { name: 'Playwright + @axe-core/playwright', category: 'E2E & Barrierefreiheit', suitabilityScore: 96, reasoning: 'Schnelle E2E-Tests inklusive automatisierter WCAG-2.1-AA-Prüfung.' },
+          { name: 'Cypress', category: 'Frontend E2E', suitabilityScore: 88, reasoning: 'Interaktives Debugging direkt im Browser.' }
+        ]
       };
-
-      // Google-Live-KI Aufruf (gemini-3-flash-preview) mit Multimodal-Support (Text, Screenshot, URL) & Exponential Backoff
-      const analyzeFeature = async () => {
-        setErrorMsg('');
-        setAnalysisSourceBadge('');
-
-        if (inputMode === 'text' && !featureText.trim()) {
-          setErrorMsg('Bitte gib eine Feature-Beschreibung oder User Story ein.');
-          return;
-        }
-        if (inputMode === 'screenshot' && !imageData) {
-          setErrorMsg('Bitte lade einen Screenshot hoch oder füge ihn per Strg+V ein.');
-          return;
-        }
-        if (inputMode === 'url' && !featureUrl.trim()) {
-          setErrorMsg('Bitte gib eine gültige Feature- oder Website-URL ein.');
-          return;
-        }
-
-        let parsedUrlInfo = null;
-        if (inputMode === 'url') {
-          parsedUrlInfo = parseUrlContext(featureUrl);
-          if (!parsedUrlInfo.valid) {
-            setErrorMsg('Bitte gib eine gültige URL an (z. B. https://mein.cbb-online.de/).');
-            return;
-          }
-        }
-
-        setIsAnalyzing(true);
-        setLoadingStep('Verbinde mit Google Live-KI (Gemini 3 Flash)...');
-
-        const applyParsedResult = (parsed, badgeText) => {
-          const initSt = {};
-          (parsed.manualTestCases || []).forEach((tc) => { initSt[tc.id] = 'Offen'; });
-          const initWcag = {};
-          (parsed.accessibilityAudit?.wcagChecks || []).forEach((chk) => { initWcag[chk.id] = 'Offen'; });
-
-          setAnalysisResult(parsed);
-          setAnalysisSourceBadge(badgeText);
-          setTestStatuses(initSt);
-          setWcagCheckStatuses(initWcag);
-          setWcagPrincipleFilter('ALLE');
-          setPriorityFilter('ALLE');
-          setCategoryFilter('ALLE');
-          setSearchQuery('');
-          setActiveResultTab('analysis');
-          setIsAnalyzing(false);
-        };
-
-        let liveDom = null;
-        if (inputMode === 'url') {
-          setLoadingStep('Lese Live-Website-Struktur & verbinde mit Google Live-KI...');
-          liveDom = await fetchLivePageStructure(parsedUrlInfo.fullUrl);
-        }
-
-        // Canvas stellt den API-Key automatisch zur Laufzeit bereit, wenn apiKey === "" ist;
-        // auf externen Seiten (wie GitHub Pages) wird der optionale eigene Key genutzt.
-        const apiKey = customApiKey.trim() || '';
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-
-        const activeWcagPrinciplesText =
-          selectedWcagPrinciples.length > 0 ? selectedWcagPrinciples.join(', ') : 'Wahrnehmbar, Bedienbar, Verständlich, Robust';
-        const activeAssistiveText =
-          selectedAssistiveModes.length > 0 ? selectedAssistiveModes.join(', ') : 'Screenreader, Nur-Tastatur, axe-core Scan';
-
-        const systemInstruction = `Du bist ein leitender Senior QA Engineer, ISTQB Test-Architekt, Testautomatisierungs-Spezialist und zertifizierter Barrierefreiheits-Auditor (WCAG 2.1 Level AA / BFSG).
-Analysiere das übergebene Feature oder die Website für die Zielplattform "${selectedPlatform}" mit der Test-Tiefe "${selectedDepth}" vollständig auf Deutsch.
-
-Wichtige Regeln für deine Testanalyse:
-1. Kontexttreue: Erstelle Testfälle, die exakt zum eingegebenen Feature, Screenshot oder der Website passen (keine fachfremden CSV-Fülltexte, wenn eine Website-URL wie mein.cbb-online.de oder ein Login geprüft wird!).
-2. ISTQB-Testdesign & Lokalisierung:
-   - Nutze Äquivalenzklassen, Grenzwertanalyse (BVA), Entscheidungstabellen und Zustandsübergänge.
-   - Berücksichtige immer wichtige Edge Cases wie rumänische Diakritika (ă, â, î, ș, ț vs. veraltete ş, ţ in UTF-8/PDF/DB) sowie gesetzliche Feiertage in Deutschland und Rumänien (z. B. 24.01., orthodoxes Ostern, 01.12. Ziua Națională) und Zeitzonen (CET vs. EET), sofern Termine, Fristen, Kalender oder Personendaten betroffen sind.
-3. Umfang:
-   - Erstelle 8 bis 12 präzise, realistische manuelle Testfälle ("manualTestCases") mit IDs (TC-001, TC-002, ...), Vorbedingungen, konkreten Schritten und erwartetem Ergebnis.
-4. Automatisierung:
-   - Erstelle sofort lauffähige Test-Code-Beispiele für ALLE DREI Frameworks: "playwright" (TypeScript), "cypress" (JS) und "seleniumPython" (Python).
-5. Barrierefreiheit (WCAG 2.1 Level AA):
-   - Status des Prüfblocks: ${wcagEnabled ? 'AKTIV (Prinzipien: ' + activeWcagPrinciplesText + ' | Methoden: ' + activeAssistiveText + ')' : 'Basisprüfung'}.
-   - Erstelle 6 bis 10 konkrete WCAG-Prüfpunkte ("wcagChecks") mit IDs (A11Y-01, ...) sowie ein lauffähiges Playwright + @axe-core/playwright Audit-Skript.
-6. Tool-Empfehlungen:
-   - Empfehle 3 bis 4 passende Automatisierungs-Tools mit Eignungs-Score (0–100) und Top-Pick-Markierung.`;
-
-        const userParts = [];
-        if (inputMode === 'text') {
-          userParts.push({
-            text: `Eingabe-Modus: Text / User Story\nZielplattform: ${selectedPlatform}\nTest-Tiefe: ${selectedDepth}\n\nFeature-Beschreibung:\n${featureText.trim()}`
-          });
-        } else if (inputMode === 'screenshot') {
-          userParts.push({
-            text: `Eingabe-Modus: UI-Screenshot / Printscreen\nZielplattform: ${selectedPlatform}\nTest-Tiefe: ${selectedDepth}\n${
-              featureText.trim()
-                ? `Zusätzlicher Kontext:\n${featureText.trim()}`
-                : 'Analysiere alle sichtbaren UI-Elemente, Formulare, Buttons und potenziellen Fehlerquellen auf diesem Screenshot.'
-            }`
-          });
-          if (imageData) {
-            userParts.push({
-              inlineData: { mimeType: imageData.mimeType, data: imageData.base64 }
-            });
-          }
-        } else if (inputMode === 'url') {
-          let urlPrompt = `Eingabe-Modus: Website / Feature-URL\nZielplattform: ${selectedPlatform}\nTest-Tiefe: ${selectedDepth}\n\nAnalysierte URL: ${parsedUrlInfo.fullUrl}\n- Hostname: ${parsedUrlInfo.hostname}\n- Pfad: ${parsedUrlInfo.pathname}\n- Query-Parameter: ${parsedUrlInfo.queryParams.join(', ') || 'Keine'}`;
-          if (urlFocus.trim()) urlPrompt += `\n- Spezifischer Test-Fokus: ${urlFocus.trim()}`;
-          if (liveDom) {
-            urlPrompt += `\n\nLive ausgelesene Seitenstruktur:\n- Seitentitel: ${liveDom.title}\n- Überschriften: ${liveDom.headings.join(' | ')}\n- Formularfelder: ${liveDom.inputs.join(', ')}\n- Buttons: ${liveDom.buttons.join(', ')}\n- Anzahl Formulare: ${liveDom.formsCount}, Links: ${liveDom.linksCount}`;
-          }
-          if (urlHtmlSnippet.trim()) {
-            urlPrompt += `\n\nVom Nutzer eingefügter Seiten-Text / HTML:\n${urlHtmlSnippet.trim().slice(0, 6000)}`;
-          }
-          userParts.push({ text: urlPrompt });
-        }
-
-        const payload = {
-          contents: [{ role: 'user', parts: userParts }],
-          systemInstruction: { parts: [{ text: systemInstruction }] },
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: ANALYSIS_RESPONSE_SCHEMA,
-            temperature: 0.25
-          }
-        };
-
-        const maxRetries = 3;
-        let attempt = 0;
-
-        while (attempt <= maxRetries) {
-          try {
-            setLoadingStep(
-              attempt === 0
-                ? 'Google Live-KI (Gemini 3 Flash) generiert ISTQB-Testplan & Code...'
-                : `Verbindung wird wiederholt (Versuch ${attempt + 1})...`
-            );
-
-            const response = await fetch(apiUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-
-            if (!response.ok) {
-              if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
-                await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 1000));
-                attempt++;
-                continue;
-              }
-              throw new Error(`HTTP ${response.status}`);
-            }
-
-            const data = await response.json();
-            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!rawText) throw new Error('Leere KI-Antwort');
-
-            const parsed = JSON.parse(rawText);
-            const badge = liveDom
-              ? `Google Live-KI (Gemini 3 Flash) + Live-DOM (${liveDom.linksCount} Links)`
-              : 'Google Live-KI (Gemini 3 Flash)';
-            applyParsedResult(parsed, badge);
-            return;
-          } catch {
-            if (attempt >= maxRetries) {
-              // Sauberer Fallback nur falls Live-API nicht erreichbar ist (z. B. ohne API-Key auf GitHub Pages)
-              const fallbackBadge = customApiKey.trim()
-                ? 'Lokale ISTQB-Engine (API-Key prüfen)'
-                : 'Lokale ISTQB-Engine (Für Live-KI oben API-Key eintragen)';
-              applyParsedResult(buildFallbackPlan(parsedUrlInfo, liveDom), fallbackBadge);
-              return;
-            }
-            await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 1000));
-            attempt++;
-          }
-        }
-      };
-
-      const filteredManualTests = useMemo(() => {
-        if (!analysisResult?.manualTestCases) return [];
-        return analysisResult.manualTestCases.filter((tc) => {
-          const matchesPriority = priorityFilter === 'ALLE' || tc.priority === priorityFilter;
-          const matchesCategory = categoryFilter === 'ALLE' || tc.category === categoryFilter;
-          const q = searchQuery.toLowerCase().trim();
-          return (
-            matchesPriority &&
-            matchesCategory &&
-            (!q || tc.id.toLowerCase().includes(q) || tc.title.toLowerCase().includes(q))
-          );
-        });
-      }, [analysisResult, priorityFilter, categoryFilter, searchQuery]);
-
-      const testStats = useMemo(() => {
-        const list = analysisResult?.manualTestCases || [];
-        let passed = 0, failed = 0, open = 0;
-        list.forEach((tc) => {
-          const st = testStatuses[tc.id] || 'Offen';
-          if (st === 'Bestanden') passed++;
-          else if (st === 'Fehlgeschlagen') failed++;
-          else open++;
-        });
-        return { total: list.length, passed, failed, open };
-      }, [analysisResult, testStatuses]);
-
-      const wcagStats = useMemo(() => {
-        const list = analysisResult?.accessibilityAudit?.wcagChecks || [];
-        let conform = 0, barrier = 0, open = 0;
-        list.forEach((chk) => {
-          const st = wcagCheckStatuses[chk.id] || 'Offen';
-          if (st === 'Konform') conform++;
-          else if (st === 'Barriere gefunden') barrier++;
-          else open++;
-        });
-        return { total: list.length, conform, barrier, open };
-      }, [analysisResult, wcagCheckStatuses]);
-
-      const filteredWcagChecks = useMemo(() => {
-        const list = analysisResult?.accessibilityAudit?.wcagChecks || [];
-        return wcagPrincipleFilter === 'ALLE' ? list : list.filter((c) => c.principle === wcagPrincipleFilter);
-      }, [analysisResult, wcagPrincipleFilter]);
-
-      const copyToClipboard = (text, key) => {
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
-        setCopiedKey(key);
-        setTimeout(() => setCopiedKey(''), 2000);
-      };
-
-      const generateCSV = () => {
-        if (!analysisResult?.manualTestCases) return '';
-        const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
-        const headers = ['ID', 'Title', 'Category', 'Priority', 'Status', 'Preconditions', 'Steps', 'Expected Result'];
-        const rows = analysisResult.manualTestCases.map((tc) => [
-          tc.id, tc.title, tc.category, tc.priority, testStatuses[tc.id] || 'Offen',
-          tc.preconditions, tc.steps.join(' | '), tc.expectedResult
-        ]);
-        return '\uFEFF' + [headers, ...rows].map((r) => r.map(esc).join(';')).join('\n');
-      };
-
-      const triggerDownload = (content, filename, mimeType) => {
-        const blob = new Blob([content], { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      };
-
-      const getBadgeStyle = (level) => {
-        if (level === 'Hoch') return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
-        if (level === 'Mittel') return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
-        return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
-      };
-
-      const theme = {
-        bg: darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900',
-        header: darkMode ? 'bg-slate-900/90 border-slate-800' : 'bg-white/95 border-slate-200',
-        card: darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm',
-        subCard: darkMode ? 'bg-slate-800/60 border-slate-700/70' : 'bg-slate-50 border-slate-200/90',
-        input: darkMode ? 'bg-slate-950 border-slate-800 text-slate-100 placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900',
-        muted: darkMode ? 'text-slate-400' : 'text-slate-500',
-        border: darkMode ? 'border-slate-800' : 'border-slate-200'
-      };
-
-      return (
-        <div className={`min-h-screen transition-colors duration-200 ${theme.bg}`}>
-          {pasteToast && (
-            <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-medium text-white shadow-xl">
-              <Icon name="image" />
-              <span>Screenshot per Strg+V eingefügt!</span>
-            </div>
-          )}
-
-          {/* Header */}
-          <header className={`sticky top-0 z-30 border-b backdrop-blur-md ${theme.header}`}>
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-emerald-500 text-white shadow-md">
-                  <Icon name="layers" className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-base font-bold sm:text-lg">QA Feature Analyzer & Testplan Generator</h1>
-                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
-                      Google Live-KI (Gemini 3)
-                    </span>
-                  </div>
-                  <p className={`text-xs ${theme.muted}`}>
-                    Text, Printscreen oder Website-URL • ISTQB Testplan • E2E-Code & WCAG 2.1 AA
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowApiKeyBar(!showApiKeyBar)}
-                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${theme.card} hover:border-indigo-500`}
-                >
-                  <Icon name="key-round" className={`h-3.5 w-3.5 ${customApiKey ? 'text-emerald-400' : 'text-indigo-400'}`} />
-                  <span>{customApiKey ? 'Live-KI Key aktiv' : 'API-Key (für GitHub Pages)'}</span>
-                </button>
-
-                {analysisResult && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        triggerDownload(
-                          generateCSV(),
-                          `Testplan_${analysisResult.featureTitle.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`,
-                          'text/csv;charset=utf-8'
-                        )
-                      }
-                      className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${theme.card} hover:border-emerald-500`}
-                    >
-                      <Icon name="download" className="h-3.5 w-3.5 text-emerald-400" />
-                      <span>.CSV</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        triggerDownload(
-                          JSON.stringify(analysisResult, null, 2),
-                          `Testplan_${analysisResult.featureTitle.replace(/[^a-zA-Z0-9_-]/g, '_')}.json`,
-                          'application/json'
-                        )
-                      }
-                      className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${theme.card} hover:border-indigo-500`}
-                    >
-                      <Icon name="download" className="h-3.5 w-3.5 text-indigo-400" />
-                      <span>.JSON</span>
-                    </button>
-                  </>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setDarkMode(!darkMode)}
-                  className={`rounded-lg border p-2 ${theme.card}`}
-                  aria-label="Theme wechseln"
-                >
-                  <Icon name={darkMode ? 'sun' : 'moon'} className="h-4 w-4 text-amber-400" />
-                </button>
-              </div>
-            </div>
-
-            {showApiKeyBar && (
-              <div className={`border-t px-4 py-2.5 sm:px-6 ${theme.border} ${theme.subCard}`}>
-                <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs">
-                  <span>
-                    In Canvas läuft Google Live-KI direkt; für deine GitHub-Pages-Seite kostenlosen Key aus{' '}
-                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-indigo-400 underline">
-                      Google AI Studio
-                    </a>{' '}
-                    einfügen:
-                  </span>
-                  <div className="flex flex-1 items-center gap-2 sm:max-w-md">
-                    <input
-                      type="password"
-                      value={customApiKey}
-                      onChange={(e) => {
-                        setCustomApiKey(e.target.value);
-                        try { localStorage.setItem('qa_analyzer_gemini_key', e.target.value); } catch {}
-                      }}
-                      placeholder="AIzaSy..."
-                      className={`w-full rounded-lg border px-2.5 py-1.5 font-mono text-xs outline-none ${theme.input}`}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-          </header>
-
-          {/* Main Layout */}
-          <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* LINKE SPALTE */}
-              <div className={`space-y-5 ${inputMode === 'url' ? 'lg:col-span-6' : 'lg:col-span-5'}`}>
-                <div className={`rounded-2xl border p-5 ${theme.card}`}>
-                  <div className="mb-3 flex items-center justify-between">
-                    <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-400">
-                      1. Eingabequelle wählen
-                    </h2>
-                    <span className={`flex items-center gap-1 text-[11px] ${theme.muted}`}>
-                      <Icon name="clipboard-paste" className="h-3.5 w-3.5 text-emerald-400" />
-                      <span>Strg+V aktiv</span>
-                    </span>
-                  </div>
-
-                  {/* Eingabe-Tabs */}
-                  <div className={`mb-5 grid grid-cols-3 gap-1.5 rounded-xl border p-1.5 ${theme.subCard}`}>
-                    {[
-                      { id: 'text', label: 'Text / Story', icon: 'file-text' },
-                      { id: 'screenshot', label: 'Screenshot', icon: 'image' },
-                      { id: 'url', label: 'Website / URL', icon: 'link-2' }
-                    ].map((mode) => (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        onClick={() => { setInputMode(mode.id); setErrorMsg(''); }}
-                        className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
-                          inputMode === mode.id ? 'bg-indigo-600 text-white shadow-sm' : `${theme.muted} hover:text-indigo-400`
-                        }`}
-                      >
-                        <Icon name={mode.icon} className="h-3.5 w-3.5" />
-                        <span className="truncate">{mode.label}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* TAB 1: TEXT */}
-                  {inputMode === 'text' && (
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap gap-1.5">
-                        {SAMPLE_TEMPLATES.map((tpl) => (
-                          <button
-                            key={tpl.id}
-                            type="button"
-                            onClick={() => { setFeatureText(tpl.text); setSelectedPlatform(tpl.platform); }}
-                            className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${theme.subCard} hover:border-indigo-500`}
-                          >
-                            {tpl.label}
-                          </button>
-                        ))}
-                      </div>
-                      <textarea
-                        rows={8}
-                        value={featureText}
-                        onChange={(e) => setFeatureText(e.target.value)}
-                        placeholder="User Story oder Akzeptanzkriterien einfügen..."
-                        className={`w-full rounded-xl border p-3 text-xs leading-relaxed outline-none ${theme.input}`}
-                      />
-                    </div>
-                  )}
-
-                  {/* TAB 2: SCREENSHOT */}
-                  {inputMode === 'screenshot' && (
-                    <div className="space-y-4">
-                      <div
-                        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-                        onDragLeave={() => setIsDragging(false)}
-                        onDrop={(e) => { e.preventDefault(); setIsDragging(false); if (e.dataTransfer?.files?.[0]) processImageFile(e.dataTransfer.files[0]); }}
-                        onClick={() => fileInputRef.current?.click()}
-                        className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center ${
-                          isDragging ? 'border-indigo-500 bg-indigo-500/10' : theme.subCard
-                        }`}
-                      >
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => { if (e.target.files?.[0]) processImageFile(e.target.files[0]); }}
-                        />
-                        {imageData ? (
-                          <div className="w-full space-y-2" onClick={(e) => e.stopPropagation()}>
-                            <img src={imageData.previewUrl} alt="Vorschau" className="mx-auto max-h-48 rounded-xl object-contain" />
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="truncate text-emerald-400">{imageData.name}</span>
-                              <button type="button" onClick={() => setImageData(null)} className="text-rose-400">Entfernen</button>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <Icon name="upload" className="mb-2 h-7 w-7 text-indigo-400" />
-                            <p className="text-xs font-semibold">Screenshot ablegen, wählen oder per Strg+V einfügen</p>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* TAB 3: WEBSITE / URL + NEBENSTEHENDER PRÜFBLOCK BARRIEREFREIHEIT / WCAG 2.1 AA */}
-                  {inputMode === 'url' && (
-                    <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-                      <div className="space-y-3.5 xl:col-span-6">
-                        <div className="flex flex-wrap gap-1.5">
-                          {SAMPLE_URLS.map((item, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => { setFeatureUrl(item.url); setUrlFocus(item.focus); }}
-                              className={`rounded-lg border px-2 py-1 text-[11px] font-medium ${theme.subCard} hover:border-emerald-500`}
-                            >
-                              {item.label}
-                            </button>
-                          ))}
-                        </div>
-
-                        <div>
-                          <label className="mb-1.5 block text-xs font-semibold">Website- oder Staging-URL</label>
-                          <div className="relative">
-                            <span className="absolute left-3 top-2.5 text-slate-400"><Icon name="globe" /></span>
-                            <input
-                              type="url"
-                              value={featureUrl}
-                              onChange={(e) => setFeatureUrl(e.target.value)}
-                              placeholder="https://mein.cbb-online.de/"
-                              className={`w-full rounded-xl border py-2 pl-9 pr-3 text-xs outline-none ${theme.input}`}
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="mb-1.5 block text-xs font-semibold">Optionaler Test-Fokus</label>
-                          <input
-                            type="text"
-                            value={urlFocus}
-                            onChange={(e) => setUrlFocus(e.target.value)}
-                            placeholder="z. B. Teilnehmer-Login, Feiertagskalender & Mobile-Ansicht"
-                            className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${theme.input}`}
-                          />
-                        </div>
-
-                        <div className={`rounded-xl border p-3 text-xs ${theme.subCard}`}>
-                          <button
-                            type="button"
-                            onClick={() => setShowUrlSnippetField(!showUrlSnippetField)}
-                            className="font-semibold text-indigo-400 hover:underline"
-                          >
-                            {showUrlSnippetField ? '− HTML-Auszug ausblenden' : '+ Optional Seiten-Text oder HTML einfügen'}
-                          </button>
-                          {showUrlSnippetField && (
-                            <textarea
-                              rows={3}
-                              value={urlHtmlSnippet}
-                              onChange={(e) => setUrlHtmlSnippet(e.target.value)}
-                              placeholder="Seiteninhalt oder HTML einfügen..."
-                              className={`mt-2 w-full rounded-lg border p-2 font-mono text-[11px] outline-none ${theme.input}`}
-                            />
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Prüfblock Barrierefreiheit / WCAG 2.1 AA neben Website-Link */}
-                      <div
-                        className={`rounded-xl border p-3.5 xl:col-span-6 ${
-                          wcagEnabled ? 'border-emerald-500/50 bg-emerald-500/5' : `${theme.subCard} opacity-75`
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400">
-                              <Icon name="accessibility" />
-                            </div>
-                            <div>
-                              <h3 className="text-xs font-bold">Prüfblock: Barrierefreiheit / WCAG 2.1 AA</h3>
-                              <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-300">
-                                BFSG / EU Accessibility Act
-                              </span>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => setWcagEnabled(!wcagEnabled)}
-                            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition ${
-                              wcagEnabled ? 'bg-emerald-500' : 'bg-slate-600'
-                            }`}
-                          >
-                            <span
-                              className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
-                                wcagEnabled ? 'translate-x-4' : 'translate-x-0'
-                              }`}
-                            />
-                          </button>
-                        </div>
-
-                        <div className="mt-3 space-y-1.5">
-                          {WCAG_PRINCIPLES.map((item) => {
-                            const checked = wcagEnabled && selectedWcagPrinciples.includes(item.id);
-                            return (
-                              <label
-                                key={item.id}
-                                className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2 text-xs ${
-                                  checked ? 'border-emerald-500/50 bg-emerald-500/10' : theme.card
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  disabled={!wcagEnabled}
-                                  onChange={() =>
-                                    setSelectedWcagPrinciples((prev) =>
-                                      prev.includes(item.id) ? prev.filter((x) => x !== item.id) : [...prev, item.id]
-                                    )
-                                  }
-                                  className="mt-0.5 accent-emerald-500"
-                                />
-                                <div>
-                                  <div className="text-[11px] font-semibold">{item.label}</div>
-                                  <p className={`text-[10px] ${theme.muted}`}>{item.criteria}</p>
-                                </div>
-                              </label>
-                            );
-                          })}
-                        </div>
-
-                        <div className="mt-2.5 flex flex-wrap gap-1">
-                          {WCAG_ASSISTIVE_MODES.map((mode) => {
-                            const active = wcagEnabled && selectedAssistiveModes.includes(mode);
-                            return (
-                              <button
-                                key={mode}
-                                type="button"
-                                disabled={!wcagEnabled}
-                                onClick={() =>
-                                  setSelectedAssistiveModes((prev) =>
-                                    prev.includes(mode) ? prev.filter((x) => x !== mode) : [...prev, mode]
-                                  )
-                                }
-                                className={`rounded border px-2 py-0.5 text-[10px] font-medium ${
-                                  active ? 'border-indigo-500 bg-indigo-500/20 text-indigo-300' : `${theme.card} ${theme.muted}`
-                                }`}
-                              >
-                                {mode}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Test-Konfiguration */}
-                  <div className={`mt-5 border-t pt-4 ${theme.border}`}>
-                    <div className="mb-3 text-xs font-bold uppercase tracking-wider text-indigo-400">
-                      2. Test-Konfiguration
-                    </div>
-
-                    <div className="mb-4 grid grid-cols-2 gap-2">
-                      {PLATFORMS.map((plat) => (
-                        <button
-                          key={plat.id}
-                          type="button"
-                          onClick={() => setSelectedPlatform(plat.id)}
-                          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
-                            selectedPlatform === plat.id ? 'border-indigo-500 bg-indigo-500/15 text-indigo-300' : theme.subCard
-                          }`}
-                        >
-                          <Icon name={plat.icon} />
-                          <span className="truncate">{plat.label}</span>
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="mb-4 space-y-1.5">
-                      {TEST_DEPTHS.map((depth) => (
-                        <button
-                          key={depth.id}
-                          type="button"
-                          onClick={() => setSelectedDepth(depth.id)}
-                          className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs ${
-                            selectedDepth === depth.id ? 'border-emerald-500/70 bg-emerald-500/10' : theme.subCard
-                          }`}
-                        >
-                          <div>
-                            <div className="font-semibold">{depth.label}</div>
-                            <div className={`text-[11px] ${theme.muted}`}>{depth.desc}</div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-
-                    {errorMsg && (
-                      <div className="mb-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
-                        {errorMsg}
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={analyzeFeature}
-                      disabled={isAnalyzing}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg transition hover:brightness-110 disabled:opacity-60"
-                    >
-                      <Icon name="sparkles" />
-                      <span>{isAnalyzing ? 'Google Live-KI analysiert...' : 'Mit Google Live-KI analysieren'}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* RECHTE SPALTE: Ergebnisse */}
-              <div className={inputMode === 'url' ? 'lg:col-span-6' : 'lg:col-span-7'}>
-                {isAnalyzing ? (
-                  <div className={`flex min-h-[540px] flex-col items-center justify-center rounded-2xl border p-8 text-center ${theme.card}`}>
-                    <div className="mb-4 flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-400">
-                      <Icon name="sparkles" className="h-7 w-7" />
-                    </div>
-                    <h3 className="text-lg font-bold">Google Live-KI (Gemini 3 Flash) arbeitet...</h3>
-                    <p className="mt-2 text-sm text-indigo-400">{loadingStep}</p>
-                  </div>
-                ) : !analysisResult ? (
-                  <div className={`flex min-h-[540px] flex-col items-center justify-center rounded-2xl border p-8 text-center ${theme.card}`}>
-                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-400">
-                      <Icon name="compass" className="h-7 w-7" />
-                    </div>
-                    <h3 className="text-lg font-bold">Bereit für deine Google Live-KI QA-Analyse</h3>
-                    <p className={`mt-2 max-w-md text-sm ${theme.muted}`}>
-                      Gib links Text, einen Screenshot (<strong className="text-emerald-400">Strg+V</strong>) oder eine Website-URL ein und klicke auf{' '}
-                      <strong className="text-indigo-400">„Mit Google Live-KI analysieren“</strong>.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-5">
-                    <div className={`rounded-2xl border p-5 ${theme.card}`}>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold text-indigo-400">{selectedPlatform}</span>
-                        <span className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${getBadgeStyle(analysisResult.riskLevel)}`}>
-                          Risiko: {analysisResult.riskLevel}
-                        </span>
-                        {analysisSourceBadge && (
-                          <span className="rounded-md bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-400">
-                            {analysisSourceBadge}
-                          </span>
-                        )}
-                      </div>
-                      <h2 className="mt-2.5 text-xl font-bold">{analysisResult.featureTitle}</h2>
-
-                      <div className={`mt-4 flex flex-wrap gap-1.5 border-t pt-4 ${theme.border}`}>
-                        {[
-                          { id: 'analysis', label: 'Analyse & Risiken' },
-                          { id: 'manual', label: `Manuelle Tests (${analysisResult.manualTestCases.length})` },
-                          { id: 'automation', label: 'Automatisierung & Code' },
-                          { id: 'wcag', label: `WCAG 2.1 AA (${analysisResult.accessibilityAudit.wcagChecks.length})` },
-                          { id: 'tools', label: 'Tools & Markt' }
-                        ].map((tab) => (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setActiveResultTab(tab.id)}
-                            className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                              activeResultTab === tab.id
-                                ? tab.id === 'wcag' ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'
-                                : theme.subCard
-                            }`}
-                          >
-                            {tab.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* TAB: ANALYSE */}
-                    {activeResultTab === 'analysis' && (
-                      <div className={`space-y-4 rounded-2xl border p-5 ${theme.card}`}>
-                        <p className="text-sm leading-relaxed">{analysisResult.summary}</p>
-                        <div className={`rounded-xl border p-3.5 text-xs ${theme.subCard}`}>
-                          <strong>Risiko-Begründung:</strong> {analysisResult.riskRationale}
-                        </div>
-                        <div>
-                          <h4 className="mb-2 text-xs font-bold uppercase text-indigo-400">Potenzielle Edge Cases (inkl. DE/RO Feiertage & Diakritika)</h4>
-                          <div className="space-y-2">
-                            {analysisResult.edgeCases.map((ec, i) => (
-                              <div key={i} className={`rounded-xl border p-3 text-xs ${theme.subCard}`}>
-                                <div className="flex justify-between font-semibold">
-                                  <span>{ec.title}</span>
-                                  <span className="text-amber-400">{ec.severity}</span>
-                                </div>
-                                <p className={`mt-1 ${theme.muted}`}>{ec.description}</p>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* TAB: MANUELLE TESTS */}
-                    {activeResultTab === 'manual' && (
-                      <div className={`rounded-2xl border p-5 ${theme.card}`}>
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <div className="flex gap-3">
-                            <span>Offen: {testStats.open}</span>
-                            <span className="text-emerald-400 font-semibold">Bestanden: {testStats.passed}</span>
-                            <span className="text-rose-400 font-semibold">Fehlgeschlagen: {testStats.failed}</span>
-                          </div>
-                          <input
-                            type="text"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Testfall suchen..."
-                            className={`rounded-lg border px-2.5 py-1 text-xs outline-none ${theme.input}`}
-                          />
-                        </div>
-
-                        <div className="space-y-3">
-                          {filteredManualTests.map((tc) => {
-                            const st = testStatuses[tc.id] || 'Offen';
-                            return (
-                              <div key={tc.id} className={`rounded-xl border p-3.5 text-xs ${theme.subCard}`}>
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div>
-                                    <span className="font-mono font-bold text-indigo-400">{tc.id}</span> •{' '}
-                                    <span className="font-semibold">{tc.title}</span>
-                                  </div>
-                                  <div className="flex gap-1">
-                                    {['Offen', 'Bestanden', 'Fehlgeschlagen'].map((statusOpt) => (
-                                      <button
-                                        key={statusOpt}
-                                        type="button"
-                                        onClick={() => setTestStatuses((p) => ({ ...p, [tc.id]: statusOpt }))}
-                                        className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                                          st === statusOpt
-                                            ? statusOpt === 'Bestanden' ? 'bg-emerald-600 text-white' : statusOpt === 'Fehlgeschlagen' ? 'bg-rose-600 text-white' : 'bg-slate-600 text-white'
-                                            : theme.card
-                                        }`}
-                                      >
-                                        {statusOpt}
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                                <p className={`mt-1.5 text-[11px] ${theme.muted}`}>
-                                  <strong>Vorbedingungen:</strong> {tc.preconditions}
-                                </p>
-                                <ol className="mt-2 list-inside list-decimal space-y-1">
-                                  {tc.steps.map((s, idx) => <li key={idx}>{s}</li>)}
-                                </ol>
-                                <div className="mt-2 rounded bg-emerald-500/10 p-2 text-emerald-300">
-                                  <strong>Erwartet:</strong> {tc.expectedResult}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* TAB: AUTOMATISIERUNG */}
-                    {activeResultTab === 'automation' && (
-                      <div className="space-y-4">
-                        <div className={`rounded-2xl border p-5 text-xs ${theme.card}`}>
-                          <p className="leading-relaxed">{analysisResult.automationStrategy.recommendedCoverage}</p>
-                        </div>
-                        <div className={`overflow-hidden rounded-2xl border ${theme.card}`}>
-                          <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 ${theme.border}`}>
-                            <div className="flex gap-1.5">
-                              {[
-                                { id: 'playwright', label: 'Playwright (TS)' },
-                                { id: 'cypress', label: 'Cypress' },
-                                { id: 'seleniumPython', label: 'Selenium (Python)' }
-                              ].map((fw) => (
-                                <button
-                                  key={fw.id}
-                                  type="button"
-                                  onClick={() => setSelectedCodeFramework(fw.id)}
-                                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                                    selectedCodeFramework === fw.id ? 'bg-indigo-600 text-white' : theme.subCard
-                                  }`}
-                                >
-                                  {fw.label}
-                                </button>
-                              ))}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => copyToClipboard(analysisResult.automationStrategy.codeSnippets[selectedCodeFramework]?.code || '', 'code')}
-                              className={`rounded-lg border px-2.5 py-1 text-xs ${theme.subCard}`}
-                            >
-                              {copiedKey === 'code' ? 'Kopiert!' : 'Code kopieren'}
-                            </button>
-                          </div>
-                          <pre className="overflow-x-auto bg-slate-950 p-4 font-mono text-xs text-slate-200">
-                            <code>{analysisResult.automationStrategy.codeSnippets[selectedCodeFramework]?.code}</code>
-                          </pre>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* TAB: WCAG 2.1 AA */}
-                    {activeResultTab === 'wcag' && (
-                      <div className="space-y-4">
-                        <div className={`rounded-2xl border p-5 ${theme.card}`}>
-                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div className="flex flex-wrap gap-1.5">
-                              {['ALLE', 'Wahrnehmbar', 'Bedienbar', 'Verständlich', 'Robust'].map((p) => (
-                                <button
-                                  key={p}
-                                  type="button"
-                                  onClick={() => setWcagPrincipleFilter(p)}
-                                  className={`rounded-lg px-2.5 py-1 font-semibold ${
-                                    wcagPrincipleFilter === p ? 'bg-emerald-600 text-white' : theme.subCard
-                                  }`}
-                                >
-                                  {p}
-                                </button>
-                              ))}
-                            </div>
-                            <span className="text-emerald-400 font-semibold">
-                              Konform: {wcagStats.conform}/{wcagStats.total}
-                            </span>
-                          </div>
-
-                          <div className="space-y-3">
-                            {filteredWcagChecks.map((chk) => {
-                              const st = wcagCheckStatuses[chk.id] || 'Offen';
-                              return (
-                                <div key={chk.id} className={`rounded-xl border p-3.5 text-xs ${theme.subCard}`}>
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div>
-                                      <span className="font-mono font-bold text-emerald-400">{chk.id}</span> •{' '}
-                                      <span className="font-bold">{chk.criterion}</span> ({chk.principle} | Level {chk.level})
-                                    </div>
-                                    <div className="flex gap-1">
-                                      {['Offen', 'Konform', 'Barriere gefunden'].map((opt) => (
-                                        <button
-                                          key={opt}
-                                          type="button"
-                                          onClick={() => setWcagCheckStatuses((p) => ({ ...p, [chk.id]: opt }))}
-                                          className={`rounded px-2 py-0.5 text-[11px] ${
-                                            st === opt
-                                              ? opt === 'Konform' ? 'bg-emerald-600 text-white' : opt === 'Barriere gefunden' ? 'bg-rose-600 text-white' : 'bg-slate-600 text-white'
-                                              : theme.card
-                                          }`}
-                                        >
-                                          {opt}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                  <p className="mt-2"><strong>Prüfschritte:</strong> {chk.howToTest}</p>
-                                  <p className="mt-1 text-emerald-300"><strong>Erwartet:</strong> {chk.expectedResult}</p>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        <div className={`overflow-hidden rounded-2xl border ${theme.card}`}>
-                          <div className={`flex items-center justify-between border-b px-4 py-3 text-xs ${theme.border}`}>
-                            <span className="font-bold">Playwright + @axe-core/playwright Audit</span>
-                            <button
-                              type="button"
-                              onClick={() => copyToClipboard(analysisResult.accessibilityAudit.automatedA11yCode.code, 'a11y')}
-                              className={`rounded-lg border px-2.5 py-1 ${theme.subCard}`}
-                            >
-                              {copiedKey === 'a11y' ? 'Kopiert!' : 'Kopieren'}
-                            </button>
-                          </div>
-                          <pre className="overflow-x-auto bg-slate-950 p-4 font-mono text-xs text-slate-200">
-                            <code>{analysisResult.accessibilityAudit.automatedA11yCode.code}</code>
-                          </pre>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* TAB: TOOLS & MARKT */}
-                    {activeResultTab === 'tools' && (
-                      <div className="space-y-4">
-                        <div className={`rounded-2xl border p-5 ${theme.card}`}>
-                          <h3 className="mb-3 text-base font-bold">Empfohlene Automatisierungs-Tools</h3>
-                          <div className="space-y-3">
-                            {analysisResult.toolRecommendations.map((tool, i) => (
-                              <div key={i} className={`rounded-xl border p-3.5 text-xs ${theme.subCard}`}>
-                                <div className="flex justify-between font-bold">
-                                  <span>{tool.name} ({tool.category})</span>
-                                  <span className="text-emerald-400">{tool.suitabilityScore}% Eignung</span>
-                                </div>
-                                <p className="mt-1.5">{tool.reasoning}</p>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className={`rounded-2xl border p-5 ${theme.card}`}>
-                          <h3 className="mb-3 text-base font-bold">Marktvergleich 2026: Ähnliche KI-Testing-Tools</h3>
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {MARKET_AI_TOOLS.map((m, i) => (
-                              <div key={i} className={`rounded-xl border p-3.5 text-xs ${theme.subCard}`}>
-                                <div className="font-bold text-indigo-400">{m.name} ({m.tag})</div>
-                                <p className="mt-1">{m.strengths}</p>
-                                <p className={`mt-1.5 ${theme.muted}`}>{m.comparison}</p>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </main>
-        </div>
-      );
     }
 
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<App />);
+    function showError(msg) {
+      $('errorBanner').textContent = msg;
+      $('errorBanner').classList.remove('hidden');
+    }
+
+    function renderResult(res, sourceBadge) {
+      state.result = res;
+      state.manualStatuses = {};
+      (res.manualTestCases || []).forEach(tc => { state.manualStatuses[tc.id] = 'Offen'; });
+
+      $('loadingState').classList.add('hidden');
+      $('resultContainer').classList.remove('hidden');
+      $('exportCsvBtn').classList.remove('hidden');
+      $('exportJsonBtn').classList.remove('hidden');
+
+      $('resPlatformBadge').textContent = $('platformSelect').value;
+      $('resRiskBadge').textContent = 'Risiko: ' + (res.riskLevel || 'Mittel');
+      $('resSourceBadge').textContent = sourceBadge;
+      $('resTitle').textContent = res.featureTitle;
+      $('resSummary').textContent = res.summary;
+      $('resUrlInsights').textContent = res.urlInsights || '';
+
+      $('manualCount').textContent = (res.manualTestCases || []).length;
+      $('wcagCount').textContent = (res.accessibilityAudit?.wcagChecks || []).length;
+
+      // Erkannte Komponenten
+      $('resComponents').innerHTML = (res.detectedComponents || []).map(c =>
+        `<div class="rounded-xl border border-slate-800 bg-slate-950 p-2.5 text-slate-200">&bull; ${escapeHtml(c)}</div>`
+      ).join('');
+
+      // Edge Cases
+      $('resEdgeCases').innerHTML = (res.edgeCases || []).map(ec =>
+        `<div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
+          <div class="flex justify-between font-bold text-slate-100"><span>${escapeHtml(ec.title)}</span><span class="text-amber-400">${escapeHtml(ec.severity)}</span></div>
+          <p class="mt-1 text-slate-400">${escapeHtml(ec.description)}</p>
+        </div>`
+      ).join('');
+
+      // Manuelle Testfälle
+      renderManualList();
+
+      // Automatisierung
+      $('resAutoStrategy').textContent = res.automationStrategy?.recommendedCoverage || '';
+      updateCodeBlock();
+
+      // WCAG
+      $('resWcagRationale').textContent = res.accessibilityAudit?.riskRationale || '';
+      $('resWcagList').innerHTML = (res.accessibilityAudit?.wcagChecks || []).map(chk =>
+        `<div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
+          <div class="font-bold text-emerald-400">${escapeHtml(chk.id)} &bull; ${escapeHtml(chk.criterion)} (${escapeHtml(chk.principle)} | Level ${escapeHtml(chk.level)})</div>
+          <p class="mt-1 text-slate-300"><strong>Prüfung:</strong> ${escapeHtml(chk.howToTest)}</p>
+          <p class="mt-1 text-emerald-300"><strong>Erwartet:</strong> ${escapeHtml(chk.expectedResult)}</p>
+        </div>`
+      ).join('');
+      $('resA11yCode').textContent = res.accessibilityAudit?.automatedA11yCode || '';
+
+      // Tools
+      $('resToolsList').innerHTML = (res.toolRecommendations || []).map(t =>
+        `<div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
+          <div class="flex justify-between font-bold"><span>${escapeHtml(t.name)} (${escapeHtml(t.category)})</span><span class="text-emerald-400">${t.suitabilityScore}%</span></div>
+          <p class="mt-1 text-slate-400">${escapeHtml(t.reasoning)}</p>
+        </div>`
+      ).join('');
+    }
+
+    function renderManualList() {
+      const list = state.result?.manualTestCases || [];
+      const passed = Object.values(state.manualStatuses).filter(v => v === 'Bestanden').length;
+      $('manualProgressText').textContent = `Bestanden: ${passed} / ${list.length}`;
+
+      $('resManualList').innerHTML = list.map(tc => {
+        const st = state.manualStatuses[tc.id] || 'Offen';
+        const stepsHtml = (tc.steps || []).map(s => `<li>${escapeHtml(s)}</li>`).join('');
+        return `<div class="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><span class="font-mono font-bold text-indigo-400">${escapeHtml(tc.id)}</span> &bull; <span class="font-bold">${escapeHtml(tc.title)}</span></div>
+            <div class="flex gap-1">
+              ${['Offen', 'Bestanden', 'Fehlgeschlagen'].map(opt =>
+                `<button type="button" onclick="setTcStatus('${tc.id}', '${opt}')" class="rounded px-2 py-0.5 text-[11px] ${
+                  st === opt ? (opt === 'Bestanden' ? 'bg-emerald-600 text-white' : opt === 'Fehlgeschlagen' ? 'bg-rose-600 text-white' : 'bg-slate-600 text-white') : 'bg-slate-800 text-slate-400'
+                }">${opt}</button>`
+              ).join('')}
+            </div>
+          </div>
+          <p class="mt-1 text-[11px] text-slate-400"><strong>Vorbedingungen:</strong> ${escapeHtml(tc.preconditions)}</p>
+          <ol class="mt-1.5 list-inside list-decimal space-y-0.5 text-slate-200">${stepsHtml}</ol>
+          <div class="mt-2 rounded bg-emerald-500/10 p-2 text-emerald-300"><strong>Erwartet:</strong> ${escapeHtml(tc.expectedResult)}</div>
+        </div>`;
+      }).join('');
+    }
+
+    window.setTcStatus = (id, status) => {
+      state.manualStatuses[id] = status;
+      renderManualList();
+    };
+
+    function updateCodeBlock() {
+      const snippets = state.result?.automationStrategy?.codeSnippets || {};
+      $('resCodeBlock').textContent = snippets[state.currentFramework] || '';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // Ergebnis-Tabs umschalten
+    document.querySelectorAll('.res-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.res-tab-btn').forEach((b) => {
+          b.classList.remove('tab-active', 'tab-wcag-active');
+          b.classList.add('bg-slate-800', 'text-slate-300');
+        });
+        btn.classList.remove('bg-slate-800', 'text-slate-300');
+        btn.classList.add(btn.dataset.restab === 'wcag' ? 'tab-wcag-active' : 'tab-active');
+
+        document.querySelectorAll('.res-panel').forEach((p) => p.classList.add('hidden'));
+        $('res-panel-' + btn.dataset.restab).classList.remove('hidden');
+      });
+    });
+
+    // Framework-Code umschalten
+    document.querySelectorAll('.fw-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.currentFramework = btn.dataset.fw;
+        document.querySelectorAll('.fw-btn').forEach((b) => {
+          b.classList.remove('tab-active');
+          b.classList.add('bg-slate-800', 'text-slate-300');
+        });
+        btn.classList.add('tab-active');
+        btn.classList.remove('bg-slate-800', 'text-slate-300');
+        updateCodeBlock();
+      });
+    });
+
+    // Copy & Export Funktionen
+    function copyText(text, btnEl) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      const orig = btnEl.textContent;
+      btnEl.textContent = 'Kopiert!';
+      setTimeout(() => { btnEl.textContent = orig; }, 1500);
+    }
+
+    $('copyCodeBtn').addEventListener('click', () => copyText($('resCodeBlock').textContent, $('copyCodeBtn')));
+    $('copyA11yBtn').addEventListener('click', () => copyText($('resA11yCode').textContent, $('copyA11yBtn')));
+
+    $('exportCsvBtn').addEventListener('click', () => {
+      if (!state.result) return;
+      const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+      const rows = [['ID', 'Title', 'Category', 'Priority', 'Status', 'Preconditions', 'Steps', 'Expected Result']];
+      (state.result.manualTestCases || []).forEach(tc => {
+        rows.push([tc.id, tc.title, tc.category, tc.priority, state.manualStatuses[tc.id] || 'Offen', tc.preconditions, (tc.steps || []).join(' | '), tc.expectedResult]);
+      });
+      const csv = '\uFEFF' + rows.map(r => r.map(esc).join(';')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'Testplan.csv';
+      a.click();
+    });
+
+    $('exportJsonBtn').addEventListener('click', () => {
+      if (!state.result) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state.result, null, 2)], { type: 'application/json' }));
+      a.download = 'Testplan.json';
+      a.click();
+    });
+
+    $('analyzeBtn').addEventListener('click', runAnalysis);
   </script>
 </body>
 </html>
