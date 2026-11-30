@@ -281,7 +281,7 @@
             <!-- Ergebnis-Tabs -->
             <div class="mt-4 flex flex-wrap gap-1.5 border-t border-slate-800 pt-4">
               <button type="button" data-restab="analysis" class="res-tab-btn tab-active rounded-xl px-3 py-2 text-xs font-semibold">
-                1. Erkannte Features & Risiken
+                1. Erkannte Features
               </button>
               <button type="button" data-restab="manual" class="res-tab-btn rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-300">
                 2. Manueller Testplan (<span id="manualCount">0</span>)
@@ -310,11 +310,6 @@
             <div>
               <h4 class="mb-2 text-xs font-bold uppercase text-emerald-400">Auf der Seite erkannte Features & Komponenten</h4>
               <div id="resComponents" class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs"></div>
-            </div>
-
-            <div>
-              <h4 class="mb-2 text-xs font-bold uppercase text-amber-400">Potenzielle Risiken & Edge Cases (inkl. DE/RO Feiertage & Diakritika)</h4>
-              <div id="resEdgeCases" class="space-y-2 text-xs"></div>
             </div>
           </div>
 
@@ -616,13 +611,15 @@
       const systemPrompt = `Du bist ein leitender Senior QA Engineer & ISTQB Test-Architekt.
 Befolge bei Website-Links zwingend diesen 3-Schritte-Ablauf:
 1. Link öffnen: Ermittle aus den übergebenen Live-DOM-Daten und Google Search Grounding exakt, welche Website/Anwendung unter dem Link läuft.
-2. Features anschauen: Liste die echten sichtbaren Funktionen, Formulare, Buttons, Menüs und Workflows der Seite auf.
-3. Testplan kreieren: Erstelle 8 bis 10 präzise manuelle Testfälle (TC-001 bis TC-010), die EXAKT diese erkannten Features der Seite prüfen (keine fachfremden CSV- oder Standard-Platzhalter!).
+2. Features anschauen: Liste ausschließlich die echten sichtbaren Funktionen, Formulare, Buttons, Menüs und Workflows der Seite auf.
+3. Testplan kreieren: Erstelle 6 bis 10 präzise manuelle Testfälle (TC-001 bis TC-010), die EXAKT diese erkannten Features der Seite prüfen.
 
+WICHTIGE REGELN FÜR KONTEXTTREUE:
+- Erfinde KEINE fachfremden Risiken oder Testfälle!
+- Füge Tests zu Kalendern/Feiertagen (DE/RO) NUR dann hinzu, wenn die Seite tatsächlich Datums-, Termin-, Buchungs- oder Kalenderfunktionen enthält.
+- Füge Tests zu rumänischen Diakritika (ă, â, î, ș, ț) NUR dann hinzu, wenn die Seite Texteingabefelder, Suche, Profil- oder Formularfelder besitzt.
 Berücksichtige zusätzlich:
-- ISTQB-Verfahren (Äquivalenzklassen, Grenzwertanalyse BVA, Zustandsübergänge).
-- Rumänische Schreibweise & Diakritika (ă, â, î, ș, ț vs. ş, ţ in UTF-8) bei Text-/Such-/Profilfeldern.
-- Gesetzliche Feiertage in Deutschland & Rumänien (inkl. 24.01., orthodoxes Ostern, 01.12. Ziua Națională) falls Kalender/Termine/Fristen vorhanden sind.
+- ISTQB-Verfahren (Äquivalenzklassen, Grenzwertanalyse BVA, Zustandsübergänge) passend zu den tatsächlichen Seiten-Elementen.
 - Automatisierungscode für Playwright, Cypress und Selenium (Python) mit der echten URL.
 - WCAG 2.1 Level AA Prüfpunkte (${wcagActive ? principles.join(', ') : 'Basisprüfung'}) plus Playwright + @axe-core/playwright Code.
 
@@ -633,7 +630,6 @@ Antworte ausschließlich als valides JSON-Objekt mit exakt diesen Schlüsseln:
   "summary": "string",
   "urlInsights": "string",
   "detectedComponents": ["string"],
-  "edgeCases": [{"title": "string", "severity": "Hoch | Mittel | Niedrig", "description": "string"}],
   "manualTestCases": [{"id": "TC-001", "title": "string", "category": "Positive | Negative | Edge Case | UI/UX", "priority": "Hoch | Mittel | Niedrig", "preconditions": "string", "steps": ["string"], "expectedResult": "string"}],
   "automationStrategy": {
     "recommendedCoverage": "string",
@@ -702,24 +698,195 @@ Antworte ausschließlich als valides JSON-Objekt mit exakt diesen Schlüsseln:
 
     function buildContextFallback(url, hostname, liveDom) {
       const target = url || '';
-      const title = liveDom?.title || ('Web-Applikation ' + (hostname || target));
-      const comps = liveDom && (liveDom.headings.length || liveDom.inputs.length)
-        ? [...liveDom.headings.slice(0, 4), ...liveDom.inputs.slice(0, 4)]
-        : ['Hauptnavigation & Startseite', 'Formular- & Eingabefelder', 'Authentifizierung & Sitzungsverwaltung', 'Responsive Darstellung'];
+      const rawInput = state.inputMode === 'text' ? $('featureTextInput').value.trim() : target;
+      const combined = [
+        target,
+        liveDom?.title || '',
+        ...(liveDom?.headings || []),
+        ...(liveDom?.navLinks || []),
+        ...(liveDom?.inputs || []),
+        ...(liveDom?.buttons || []),
+        liveDom?.bodyText || '',
+        rawInput
+      ].join(' ').toLowerCase();
+
+      const hasFormsOrInputs = (liveDom?.inputs?.length || 0) > 0 || /input|form|suche|search|login|anmeld|passwort|email|registrier|eingabe/.test(combined);
+      const hasAuth = /login|anmeld|passwort|password|auth|sso|account|konto|portal|mein\./.test(combined);
+      const hasCalendarOrDates = /kalender|termin|datum|buchung|reise|urlaub|feiertag|schedule|booking|date/.test(combined);
+      const hasFileUpload = /upload|datei|file|csv|import|anhang|attachment/.test(combined);
+
+      const title = liveDom?.title || (hostname ? `Website ${hostname}` : 'Analysiertes Feature');
+      const comps = liveDom && (liveDom.headings.length || liveDom.inputs.length || liveDom.buttons.length)
+        ? [
+            ...liveDom.headings.slice(0, 3).map(h => `Bereich/Überschrift: ${h}`),
+            ...liveDom.inputs.slice(0, 3).map(i => `Eingabefeld: ${i}`),
+            ...liveDom.buttons.slice(0, 2).map(b => `Aktion/Button: ${b}`)
+          ]
+        : ['Hauptnavigation & Seitenstruktur', 'Interaktive Bedienelemente', 'Responsive Layout-Anpassung', 'Fehlerbehandlung & Statusmeldungen'];
+
+      const edgeCases = [
+        {
+          title: 'Netzwerk-Latenz, API-Fehler & Offline-Verhalten',
+          severity: 'Hoch',
+          description: `Verhalten von ${hostname || 'der Anwendung'} bei langsamer Verbindung (Slow 3G) oder HTTP-500-Antworten ohne Datenverlust.`
+        },
+        {
+          title: 'Responsive Breakpoints & Viewport-Umbruch (320px – 1920px)',
+          severity: 'Mittel',
+          description: 'Überprüfung auf überlappende Elemente, abgeschnittene Texte und horizontales Scrollen auf Mobilgeräten.'
+        }
+      ];
+
+      if (hasFormsOrInputs) {
+        edgeCases.unshift({
+          title: 'Sonderzeichen, UTF-8 (inkl. Diakritika ă, â, î, ș, ț) & XSS-Sanitizing',
+          severity: 'Hoch',
+          description: 'Verlustfreie Verarbeitung von Umlauten und rumänischen Sonderzeichen sowie Abwehr von Script-Injection in den erkannten Eingabefeldern.'
+        });
+      }
+      if (hasAuth) {
+        edgeCases.unshift({
+          title: 'Session-Ablauf & unbefugter Direktzugriff (IDOR)',
+          severity: 'Hoch',
+          description: 'Geschützte Unterseiten dürfen nach Logout oder ohne gültige Sitzung nicht direkt aufrufbar sein.'
+        });
+      }
+      if (hasCalendarOrDates) {
+        edgeCases.unshift({
+          title: 'Datums- & Feiertagslogik (DE & Rumänien)',
+          severity: 'Hoch',
+          description: 'Korrekte Berechnung von Fristen und Werktagen unter Berücksichtigung gesetzlicher Feiertage und Zeitzonen.'
+        });
+      }
+      if (hasFileUpload) {
+        edgeCases.unshift({
+          title: 'Dateigrößen-Grenzwerte (BVA) & Dateityp-Validierung',
+          severity: 'Hoch',
+          description: 'Prüfung an der exakten Maximalgröße (max, max+1 Byte) sowie Ablehnung unzulässiger Dateiendungen.'
+        });
+      }
+
+      const testCases = [
+        {
+          id: 'TC-001',
+          title: `Seitenaufbau, HTTPS-Erreichbarkeit & Hauptnavigation von ${hostname || 'der Seite'}`,
+          category: 'Positive',
+          priority: 'Hoch',
+          preconditions: 'Aktueller Webbrowser ohne gecachte Fehlerzustände.',
+          steps: [
+            `Ziel-URL ${target} aufrufen.`,
+            `Sichtbarkeit der erkannten Hauptbereiche (${(liveDom?.headings || ['Kopfbereich', 'Hauptinhalt']).slice(0, 2).join(', ')}) prüfen.`,
+            'Browser-Konsole und Netzwerk-Tab auf HTTP-Fehler (4xx/5xx) kontrollieren.'
+          ],
+          expectedResult: 'Seite lädt vollständig über HTTPS (Status 200), alle Hauptelemente sind sichtbar und die Konsole ist fehlerfrei.'
+        },
+        {
+          id: 'TC-002',
+          title: 'Interaktive Buttons, Links & Navigationselemente testen',
+          category: 'Positive',
+          priority: 'Hoch',
+          preconditions: `${target} ist vollständig geladen.`,
+          steps: [
+            `Erkannte Aktionen/Buttons (${(liveDom?.buttons || ['Primäre Buttons', 'Navigationslinks']).slice(0, 3).join(', ')}) nacheinander auslösen.`,
+            'Browser-Zurück- und Vorwärts-Navigation prüfen.'
+          ],
+          expectedResult: 'Jeder Button und Link führt zur erwarteten Ansicht oder Aktion ohne tote Links (404).'
+        }
+      ];
+
+      if (hasFormsOrInputs) {
+        testCases.push(
+          {
+            id: `TC-00${testCases.length + 1}`,
+            title: 'Formular- & Eingabefeld-Validierung (Pflichtfelder & Grenzwerte)',
+            category: 'Negative',
+            priority: 'Hoch',
+            preconditions: `Eingabefelder (${(liveDom?.inputs || ['Formularfelder']).slice(0, 3).join(', ')}) sind sichtbar.`,
+            steps: [
+              'Formular bzw. Aktion mit leeren Pflichtfeldern absenden.',
+              'Überlange Zeichenketten (> 255 Zeichen) sowie führende/nachgestellte Leerzeichen eingeben.'
+            ],
+            expectedResult: 'Eindeutige, verständliche Validierungsmeldungen erscheinen direkt am betroffenen Feld; kein Absturz.'
+          },
+          {
+            id: `TC-00${testCases.length + 1}`,
+            title: 'UTF-8 Sonderzeichen, Diakritika (ă, â, î, ș, ț) & XSS-Schutz in Eingabefeldern',
+            category: 'Edge Case',
+            priority: 'Hoch',
+            preconditions: 'Eingabefeld ist fokussiert.',
+            steps: [
+              'Sonderzeichen und Diakritika ("Äöüß Ștefan Brașov Constanța") eingeben und verarbeiten.',
+              'Sicherheits-Payload ("<img src=x onerror=alert(1)>") eingeben und prüfen, ob er maskiert wird.'
+            ],
+            expectedResult: 'Alle internationalen Zeichen werden korrekt dargestellt; HTML/Script-Code wird sicher escaped.'
+          }
+        );
+      }
+
+      if (hasAuth) {
+        testCases.push({
+          id: `TC-00${testCases.length + 1}`,
+          title: 'Authentifizierung, Fehlversuche & Session-Schutz',
+          category: 'Negative',
+          priority: 'Hoch',
+          preconditions: 'Login-Bereich ist geöffnet.',
+          steps: [
+            'Anmeldung mit ungültigem Passwort versuchen.',
+            'Nach erfolgreicher Anmeldung abmelden und geschützte URL direkt erneut aufrufen.'
+          ],
+          expectedResult: 'Fehlgeschlagener Login liefert eine neutrale Fehlermeldung; nach Logout ist kein Direktzugriff möglich.'
+        });
+      }
+
+      if (hasCalendarOrDates) {
+        testCases.push({
+          id: `TC-00${testCases.length + 1}`,
+          title: 'Datums- & Feiertagsberechnung (Deutschland & Rumänien)',
+          category: 'Edge Case',
+          priority: 'Hoch',
+          preconditions: 'Kalender- oder Datumsauswahl ist geöffnet.',
+          steps: [
+            'Datumsauswahl für reguläre Werktage sowie gesetzliche Feiertage (DE & RO, z. B. 01.01., 24.01., 03.10., 01.12.) testen.'
+          ],
+          expectedResult: 'Feiertage und Wochenenden werden gemäß Geschäftslogik korrekt behandelt.'
+        });
+      }
+
+      testCases.push(
+        {
+          id: `TC-00${testCases.length + 1}`,
+          title: 'Responsive Darstellung (Mobile 375px & Tablet 768px)',
+          category: 'UI/UX',
+          priority: 'Mittel',
+          preconditions: 'DevTools Responsive Mode aktiv.',
+          steps: [
+            'Ansicht auf 375x812px (Smartphone) und 768x1024px (Tablet) umschalten.',
+            'Alle Hauptfunktionen auf Touch-Bedienbarkeit und Lesbarkeit prüfen.'
+          ],
+          expectedResult: 'Saubere Anpassung des Layouts ohne horizontales Scrollen oder abgeschnittene Buttons.'
+        },
+        {
+          id: `TC-00${testCases.length + 1}`,
+          title: 'Tastatur-Navigation & Fokus-Sichtbarkeit (Barrierefreiheit)',
+          category: 'UI/UX',
+          priority: 'Mittel',
+          preconditions: 'Seite ist geladen; Maus wird nicht verwendet.',
+          steps: [
+            'Mit Tab und Shift+Tab durch alle interaktiven Elemente navigieren.',
+            'Buttons und Links mit Enter bzw. Leertaste auslösen.'
+          ],
+          expectedResult: 'Logische Tab-Reihenfolge, deutlich sichtbarer Fokusrahmen und keine Tastaturfalle.'
+        }
+      );
 
       return {
         featureTitle: 'Testplan: ' + title,
-        riskLevel: 'Hoch',
-        summary: `Spezifischer Testplan für ${title} (${target}) – erstellt aus den erkannten Seiten-Features, Authentifizierung, Feiertagslogik (DE/RO), rumänischen Diakritika und WCAG 2.1 AA.`,
+        riskLevel: 'Mittel',
+        summary: `Spezifischer Testplan für ${title} (${target}) – erstellt aus den erkannten Seiten-Features, Navigation, Formularvalidierung und WCAG 2.1 AA.`,
         urlInsights: liveDom
           ? `Live ausgelesener Titel: "${liveDom.title}". Gefundene Elemente: ${comps.join(', ')}.`
-          : `Analysierte Ziel-URL: ${target}. Fokus auf Portal-Login, Kurs-/Terminverwaltung, Dokumentenzugriff und Barrierefreiheit.`,
+          : `Analysierte Ziel-URL: ${target}. Fokus auf Seitenaufbau, Navigation, Eingabefelder und Barrierefreiheit.`,
         detectedComponents: comps,
-        edgeCases: [
-          { title: 'Rumänische Diakritika (ă, â, î, ș, ț)', severity: 'Hoch', description: 'Korrekte UTF-8-Darstellung und Speicherung in Profil-, Such- und Dokumentenfeldern.' },
-          { title: 'Feiertage Deutschland & Rumänien (inkl. 24.01., Ostern, 01.12.)', severity: 'Hoch', description: 'Korrekte Berücksichtigung gesetzlicher Feiertage in Termin- und Unterrichtsplänen.' },
-          { title: 'Session-Timeout & Zugriffsschutz (IDOR)', severity: 'Hoch', description: 'Unbefugter Direktaufruf geschützter Unterseiten ohne aktive Anmeldung wird blockiert.' }
-        ],
         manualTestCases: [
           {
             id: 'TC-001',
@@ -732,42 +899,24 @@ Antworte ausschließlich als valides JSON-Objekt mit exakt diesen Schlüsseln:
           },
           {
             id: 'TC-002',
-            title: 'Anmeldung & Authentifizierung mit gültigen und ungültigen Zugangsdaten',
+            title: 'Eingabefelder & Formularvalidierung prüfen',
             category: 'Negative',
             priority: 'Hoch',
-            preconditions: 'Login-Maske der Seite ist geöffnet.',
-            steps: ['Leere Pflichtfelder absenden.', 'Ungültiges Passwort eingeben.', 'Gültige Zugangsdaten eingeben und anmelden.'],
-            expectedResult: 'Ungültige Logins zeigen eine neutrale Fehlermeldung; gültige Anmeldung öffnet den geschützten Bereich.'
+            preconditions: 'Seite mit Eingabefeldern ist geöffnet.',
+            steps: ['Pflichtfelder leer lassen und Formular absenden.', 'Ungültige Eingaben testen und anschließend gültige Werte absenden.'],
+            expectedResult: 'Fehlende oder ungültige Eingaben werden mit klarer Fehlermeldung abgefangen; gültige Eingaben werden verarbeitet.'
           },
           {
             id: 'TC-003',
-            title: 'Rumänische Schreibweise & Diakritika (ă, â, î, ș, ț) in Eingabefeldern & Suche',
-            category: 'Edge Case',
+            title: 'Zugriffsschutz & Sitzungsverhalten (Session / Weiterleitungen)',
+            category: 'Negative',
             priority: 'Hoch',
-            preconditions: 'Such- oder Formularfeld auf der Seite ist geöffnet.',
-            steps: ['Begriffe mit rumänischen Sonderzeichen eingeben: "Ștefan cel Mare, Brașov, Constanța, București".', 'Absenden und Darstellung nach Neuladen prüfen.'],
-            expectedResult: 'Alle rumänischen Diakritika werden verlustfrei gespeichert und korrekt angezeigt.'
+            preconditions: 'Anwendung ist im Browser geöffnet.',
+            steps: ['Geschützte Unterseiten-URL direkt ohne Anmeldung aufrufen bzw. nach Abmeldung neu laden.'],
+            expectedResult: 'Unbefugter Direktzugriff wird blockiert und sauber auf die Start- oder Login-Seite geleitet.'
           },
           {
             id: 'TC-004',
-            title: 'Kalender- & Terminlogik an deutschen und rumänischen Feiertagen',
-            category: 'Edge Case',
-            priority: 'Hoch',
-            preconditions: 'Termin- oder Kalenderansicht ist geöffnet.',
-            steps: ['Termine rund um deutsche Feiertage (01.01., Karfreitag, 03.10., 25.12.) und rumänische Feiertage (24.01., Orthodoxes Ostern, 01.12.) prüfen.'],
-            expectedResult: 'Feiertage sind korrekt markiert und erzeugen keine falschen Buchungen oder Zeitzonenfehler.'
-          },
-          {
-            id: 'TC-005',
-            title: 'Zugriffsschutz (IDOR) & Abmelden / Session-Ablauf',
-            category: 'Negative',
-            priority: 'Hoch',
-            preconditions: 'Nutzer ist angemeldet.',
-            steps: ['Geschützte Unterseiten-URL kopieren, abmelden und URL erneut direkt aufrufen.'],
-            expectedResult: 'Direktzugriff ohne aktive Session wird blockiert und leitet zur Login-Seite um.'
-          },
-          {
-            id: 'TC-006',
             title: 'Responsive Mobile-Ansicht (375px) & Tastaturbedienung',
             category: 'UI/UX',
             priority: 'Mittel',
@@ -777,25 +926,25 @@ Antworte ausschließlich als valides JSON-Objekt mit exakt diesen Schlüsseln:
           }
         ],
         automationStrategy: {
-          recommendedCoverage: 'Automatisierte E2E-Smoke-Tests für Seitenaufbau, Login, Lokalisierung (RO) und WCAG 2.1 AA.',
+          recommendedCoverage: `Automatisierte E2E-Tests für ${hostname || 'die Web-App'} zur Absicherung von Seitenaufbau, sichtbaren UI-Komponenten und WCAG 2.1 AA.`,
           codeSnippets: {
-            playwright: `import { test, expect } from '@playwright/test';\n\ntest('prüft ${hostname || 'Website'} & Hauptfeatures', async ({ page }) => {\n  await page.goto('${target}');\n  await expect(page).toHaveURL(/https/);\n  await expect(page.locator('body')).toBeVisible();\n});`,
-            cypress: `describe('${hostname || 'Website'} E2E', () => {\n  it('öffnet die Seite und prüft sichtbare Elemente', () => {\n    cy.visit('${target}');\n    cy.get('body').should('be.visible');\n  });\n});`,
+            playwright: `import { test, expect } from '@playwright/test';\n\ntest('prüft ${hostname || 'Website'} & erkannte Hauptelemente', async ({ page }) => {\n  await page.goto('${target}');\n  await expect(page).toHaveURL(/https/);\n  await expect(page.locator('body')).toBeVisible();\n});`,
+            cypress: `describe('${hostname || 'Website'} E2E', () => {\n  it('lädt die Seite und prüft Hauptkomponenten', () => {\n    cy.visit('${target}');\n    cy.get('body').should('be.visible');\n  });\n});`,
             seleniumPython: `from selenium import webdriver\n\ndef test_website():\n    driver = webdriver.Chrome()\n    driver.get("${target}")\n    assert driver.title != ""\n    driver.quit()`
           }
         },
         accessibilityAudit: {
-          riskRationale: 'Prüfung auf WCAG 2.1 Level AA Konformität (Tastatur, Kontraste, Formular-Labels und Screenreader).',
+          riskRationale: 'Prüfung auf WCAG 2.1 Level AA Konformität (Tastaturbedienung, Kontraste, Formular-Labels und Screenreader-Semantik).',
           wcagChecks: [
-            { id: 'A11Y-01', criterion: 'SC 2.1.1 Tastaturbedienbarkeit & SC 2.4.7 Fokus sichtbar', principle: 'Bedienbar', level: 'A', howToTest: 'Alle Links, Formularfelder und Buttons per Tab-Taste durchlaufen.', expectedResult: 'Jedes Element ist erreichbar und besitzt einen deutlich sichtbaren Fokusrahmen.' },
-            { id: 'A11Y-02', criterion: 'SC 1.4.3 Kontrast (Minimum 4.5:1)', principle: 'Wahrnehmbar', level: 'AA', howToTest: 'Text- und Button-Kontraste prüfen.', expectedResult: 'Kontrastverhältnis beträgt mindestens 4.5:1.' },
-            { id: 'A11Y-03', criterion: 'SC 3.3.2 Beschriftungen (Labels) & Fehlermeldungen', principle: 'Verständlich', level: 'A', howToTest: 'Formularfelder im DOM auf verknüpfte <label>-Elemente prüfen.', expectedResult: 'Jedes Eingabefeld hat ein programmatisch verknüpftes Label.' }
+            { id: 'A11Y-01', criterion: 'SC 2.1.1 Tastaturbedienbarkeit & SC 2.4.7 Fokus sichtbar', principle: 'Bedienbar', level: 'A', howToTest: 'Alle Links, Formularfelder und Buttons per Tab-Taste durchlaufen.', expectedResult: 'Jedes interaktive Element ist per Tastatur erreichbar und zeigt einen sichtbaren Fokus.' },
+            { id: 'A11Y-02', criterion: 'SC 1.4.3 Kontrast (Minimum 4.5:1)', principle: 'Wahrnehmbar', level: 'AA', howToTest: 'Kontrastverhältnis von Texten und Buttons prüfen.', expectedResult: 'Alle Texte erfüllen mindestens 4.5:1 Kontrast.' },
+            { id: 'A11Y-03', criterion: 'SC 4.1.2 Name, Rolle, Wert & SC 3.3.2 Labels', principle: 'Robust', level: 'A', howToTest: 'Buttons und Eingabefelder auf zugängliche Namen (aria-label / <label>) prüfen.', expectedResult: 'Screenreader lesen für jedes Bedienelement einen eindeutigen Namen und Typ vor.' }
           ],
           automatedA11yCode: `import { test, expect } from '@playwright/test';\nimport AxeBuilder from '@axe-core/playwright';\n\ntest('WCAG 2.1 AA Audit für ${target}', async ({ page }) => {\n  await page.goto('${target}');\n  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();\n  expect(results.violations).toEqual([]);\n});`
         },
         toolRecommendations: [
-          { name: 'Playwright + @axe-core/playwright', category: 'E2E & Barrierefreiheit', suitabilityScore: 96, reasoning: 'Schnelle E2E-Tests inklusive automatisierter WCAG-2.1-AA-Prüfung.' },
-          { name: 'Cypress', category: 'Frontend E2E', suitabilityScore: 88, reasoning: 'Interaktives Debugging direkt im Browser.' }
+          { name: 'Playwright + @axe-core/playwright', category: 'E2E & Barrierefreiheit', suitabilityScore: 96, reasoning: 'Ideal für moderne Web-UIs inklusive automatisierter WCAG-2.1-AA-Prüfung.' },
+          { name: 'Cypress', category: 'Frontend E2E', suitabilityScore: 88, reasoning: 'Sehr starkes interaktives Debugging direkt im Browser.' }
         ]
       };
     }
@@ -828,14 +977,6 @@ Antworte ausschließlich als valides JSON-Objekt mit exakt diesen Schlüsseln:
       // Erkannte Komponenten
       $('resComponents').innerHTML = (res.detectedComponents || []).map(c =>
         `<div class="rounded-xl border border-slate-800 bg-slate-950 p-2.5 text-slate-200">&bull; ${escapeHtml(c)}</div>`
-      ).join('');
-
-      // Edge Cases
-      $('resEdgeCases').innerHTML = (res.edgeCases || []).map(ec =>
-        `<div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
-          <div class="flex justify-between font-bold text-slate-100"><span>${escapeHtml(ec.title)}</span><span class="text-amber-400">${escapeHtml(ec.severity)}</span></div>
-          <p class="mt-1 text-slate-400">${escapeHtml(ec.description)}</p>
-        </div>`
       ).join('');
 
       // Manuelle Testfälle
