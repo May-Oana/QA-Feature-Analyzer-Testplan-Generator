@@ -29,7 +29,7 @@
             </span>
           </div>
           <p class="text-xs text-slate-400">
-            Link öffnen &rarr; Features anschauen &rarr; ISTQB Testplan, E2E-Code & WCAG 2.1 AA kreieren
+            Link öffnen &rarr; Features anschauen &rarr; ISTQB Testplan, E2E-Code & WCAG 2.1 AA erstellen
           </p>
         </div>
       </div>
@@ -240,7 +240,7 @@
 
             <button id="analyzeBtn" type="button"
               class="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg transition hover:brightness-110">
-              <span>Link öffnen, Features anschauen & Testplan kreieren</span>
+              <span>Link öffnen, Features anschauen & Testplan erstellen</span>
             </button>
           </div>
         </div>
@@ -256,7 +256,7 @@
           <h3 class="text-lg font-bold">Bereit für deinen Website- & Feature-Testplan</h3>
           <p class="mt-2 max-w-md text-sm text-slate-400">
             1. Gib links deine gewünschte Website-URL ein<br/>
-            2. Klicke auf <strong class="text-indigo-400">„Link öffnen, Features anschauen & Testplan kreieren“</strong><br/>
+            2. Klicke auf <strong class="text-indigo-400">„Link öffnen, Features anschauen & Testplan erstellen“</strong><br/>
             3. Die App liest die echten Seiten-Features aus und erstellt deinen Testplan.
           </p>
         </div>
@@ -677,7 +677,7 @@ Antworte ausschließlich als valides JSON-Objekt mit exakt diesen Schlüsseln:
       };
 
       try {
-        $('loadingStepText').textContent = 'Schritt 3/3: Kreiere Testplan für die erkannten Seiten-Features...';
+        $('loadingStepText').textContent = 'Schritt 3/3: Erstelle Testplan für die erkannten Seiten-Features...';
         const res = await fetch(apiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
