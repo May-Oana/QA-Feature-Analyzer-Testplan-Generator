@@ -154,13 +154,178 @@ Akzeptanzkriterien:
         tag: 'Testmanagement + KI',
         strengths: 'Verwaltet Testläufe, Metriken und Releases zentral und bietet KI-Assistenten für manuelle Testschritte.',
         useCase: 'Strukturiertes Testmanagement und Audit-Nachweise.',
-        comparison: 'Über unseren CSV- und Markdown-Export lassen sich die Testfälle direkt in Qase oder TestRail importieren.'
+        comparison: 'Über unseren CSV- und JSON-Export lassen sich die Testfälle direkt in Qase oder TestRail importieren.'
       }
     ];
 
+    // Strukturiertes JSON-Schema für Google Live-KI (gemini-3-flash-preview)
+    const ANALYSIS_RESPONSE_SCHEMA = {
+      type: 'OBJECT',
+      properties: {
+        featureTitle: { type: 'STRING' },
+        summary: { type: 'STRING' },
+        urlAnalysis: {
+          type: 'OBJECT',
+          properties: {
+            isUrlAnalyzed: { type: 'BOOLEAN' },
+            detectedFlowType: { type: 'STRING' },
+            urlStructureInsights: { type: 'STRING' },
+            securityAndStandardsChecks: { type: 'ARRAY', items: { type: 'STRING' } }
+          },
+          required: ['isUrlAnalyzed', 'detectedFlowType', 'urlStructureInsights', 'securityAndStandardsChecks']
+        },
+        detectedComponents: { type: 'ARRAY', items: { type: 'STRING' } },
+        riskLevel: { type: 'STRING', enum: ['Niedrig', 'Mittel', 'Hoch'] },
+        riskRationale: { type: 'STRING' },
+        edgeCases: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              description: { type: 'STRING' },
+              severity: { type: 'STRING', enum: ['Hoch', 'Mittel', 'Niedrig'] }
+            },
+            required: ['title', 'description', 'severity']
+          }
+        },
+        openQuestionsForProduct: { type: 'ARRAY', items: { type: 'STRING' } },
+        manualTestCases: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              id: { type: 'STRING' },
+              title: { type: 'STRING' },
+              category: { type: 'STRING', enum: ['Positive', 'Negative', 'Edge Case', 'UI/UX'] },
+              preconditions: { type: 'STRING' },
+              steps: { type: 'ARRAY', items: { type: 'STRING' } },
+              expectedResult: { type: 'STRING' },
+              priority: { type: 'STRING', enum: ['Hoch', 'Mittel', 'Niedrig'] }
+            },
+            required: ['id', 'title', 'category', 'preconditions', 'steps', 'expectedResult', 'priority']
+          }
+        },
+        automationStrategy: {
+          type: 'OBJECT',
+          properties: {
+            recommendedCoverage: { type: 'STRING' },
+            selectorStrategy: { type: 'ARRAY', items: { type: 'STRING' } },
+            scenarios: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  id: { type: 'STRING' },
+                  title: { type: 'STRING' },
+                  testLayer: { type: 'STRING', enum: ['E2E', 'API', 'Integration', 'Component'] },
+                  rationale: { type: 'STRING' },
+                  priority: { type: 'STRING', enum: ['Hoch', 'Mittel', 'Niedrig'] }
+                },
+                required: ['id', 'title', 'testLayer', 'rationale', 'priority']
+              }
+            },
+            codeSnippets: {
+              type: 'OBJECT',
+              properties: {
+                playwright: {
+                  type: 'OBJECT',
+                  properties: { filename: { type: 'STRING' }, code: { type: 'STRING' } },
+                  required: ['filename', 'code']
+                },
+                cypress: {
+                  type: 'OBJECT',
+                  properties: { filename: { type: 'STRING' }, code: { type: 'STRING' } },
+                  required: ['filename', 'code']
+                },
+                seleniumPython: {
+                  type: 'OBJECT',
+                  properties: { filename: { type: 'STRING' }, code: { type: 'STRING' } },
+                  required: ['filename', 'code']
+                }
+              },
+              required: ['playwright', 'cypress', 'seleniumPython']
+            }
+          },
+          required: ['recommendedCoverage', 'selectorStrategy', 'scenarios', 'codeSnippets']
+        },
+        toolRecommendations: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              name: { type: 'STRING' },
+              category: { type: 'STRING' },
+              suitabilityScore: { type: 'INTEGER' },
+              isTopPick: { type: 'BOOLEAN' },
+              learningCurve: { type: 'STRING', enum: ['Niedrig', 'Mittel', 'Hoch'] },
+              reasoning: { type: 'STRING' },
+              pros: { type: 'ARRAY', items: { type: 'STRING' } },
+              cons: { type: 'ARRAY', items: { type: 'STRING' } }
+            },
+            required: ['name', 'category', 'suitabilityScore', 'isTopPick', 'learningCurve', 'reasoning', 'pros', 'cons']
+          }
+        },
+        accessibilityAudit: {
+          type: 'OBJECT',
+          properties: {
+            isAuditEnabled: { type: 'BOOLEAN' },
+            conformanceTarget: { type: 'STRING' },
+            riskLevel: { type: 'STRING', enum: ['Niedrig', 'Mittel', 'Hoch'] },
+            riskRationale: { type: 'STRING' },
+            wcagChecks: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  id: { type: 'STRING' },
+                  criterion: { type: 'STRING' },
+                  principle: { type: 'STRING', enum: ['Wahrnehmbar', 'Bedienbar', 'Verständlich', 'Robust'] },
+                  level: { type: 'STRING', enum: ['A', 'AA'] },
+                  checkMethod: { type: 'STRING', enum: ['Manuell / Screenreader', 'Automatisiert (axe-core)'] },
+                  howToTest: { type: 'STRING' },
+                  expectedResult: { type: 'STRING' }
+                },
+                required: ['id', 'criterion', 'principle', 'level', 'checkMethod', 'howToTest', 'expectedResult']
+              }
+            },
+            screenreaderNotes: { type: 'ARRAY', items: { type: 'STRING' } },
+            automatedA11yCode: {
+              type: 'OBJECT',
+              properties: { filename: { type: 'STRING' }, code: { type: 'STRING' } },
+              required: ['filename', 'code']
+            },
+            recommendedA11yTools: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: { name: { type: 'STRING' }, type: { type: 'STRING' }, purpose: { type: 'STRING' } },
+                required: ['name', 'type', 'purpose']
+              }
+            }
+          },
+          required: ['isAuditEnabled', 'conformanceTarget', 'riskLevel', 'riskRationale', 'wcagChecks', 'screenreaderNotes', 'automatedA11yCode', 'recommendedA11yTools']
+        }
+      },
+      required: [
+        'featureTitle',
+        'summary',
+        'urlAnalysis',
+        'detectedComponents',
+        'riskLevel',
+        'riskRationale',
+        'edgeCases',
+        'openQuestionsForProduct',
+        'manualTestCases',
+        'automationStrategy',
+        'toolRecommendations',
+        'accessibilityAudit'
+      ]
+    };
+
     function App() {
       const [darkMode, setDarkMode] = useState(true);
-      const [inputMode, setInputMode] = useState('text');
+      const [inputMode, setInputMode] = useState('url');
       const [customApiKey, setCustomApiKey] = useState(() => {
         try { return localStorage.getItem('qa_analyzer_gemini_key') || ''; } catch { return ''; }
       });
@@ -183,6 +348,7 @@ Akzeptanzkriterien:
       const [selectedDepth, setSelectedDepth] = useState('Standard (E2E & Edge Cases)');
 
       const [isAnalyzing, setIsAnalyzing] = useState(false);
+      const [loadingStep, setLoadingStep] = useState('');
       const [errorMsg, setErrorMsg] = useState('');
       const [analysisResult, setAnalysisResult] = useState(null);
       const [analysisSourceBadge, setAnalysisSourceBadge] = useState('');
@@ -257,471 +423,226 @@ Akzeptanzkriterien:
         }
       };
 
-      // Echte ISTQB-Testdesign-Engine (Äquivalenzklassen, BVA-Grenzwerte, Zustandsübergänge, Domain-Extraktion, DE/RO Feiertage & Diakritika)
-      const buildSmartPlan = (parsedUrlInfo) => {
+      // Echter Live-Abruf öffentlicher Seitenstruktur (Titel, Formulare, Inputs, Buttons, Links) mit CORS-Fallback
+      const fetchLivePageStructure = async (targetUrl) => {
+        const parseHtmlDoc = (html) => {
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const title = doc.querySelector('title')?.textContent?.trim() || '';
+          const headings = Array.from(doc.querySelectorAll('h1, h2, h3'))
+            .map((h) => h.textContent.trim())
+            .filter(Boolean)
+            .slice(0, 6);
+          const inputs = Array.from(doc.querySelectorAll('input, select, textarea'))
+            .map((el) => el.getAttribute('placeholder') || el.getAttribute('name') || el.getAttribute('type') || 'feld')
+            .slice(0, 10);
+          const buttons = Array.from(doc.querySelectorAll('button, input[type="submit"], a.btn, a[role="button"]'))
+            .map((b) => (b.textContent || b.value || '').trim())
+            .filter(Boolean)
+            .slice(0, 8);
+          const formsCount = doc.querySelectorAll('form').length;
+          const linksCount = doc.querySelectorAll('a[href]').length;
+          if (!title && headings.length === 0 && inputs.length === 0 && linksCount === 0) return null;
+          return { title, headings, inputs, buttons, formsCount, linksCount };
+        };
+
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 3000);
+          const res = await fetch(targetUrl, { signal: ctrl.signal });
+          clearTimeout(t);
+          if (res.ok) {
+            const parsed = parseHtmlDoc(await res.text());
+            if (parsed) return parsed;
+          }
+        } catch {}
+
+        try {
+          const ctrl2 = new AbortController();
+          const t2 = setTimeout(() => ctrl2.abort(), 4500);
+          const proxyRes = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`, {
+            signal: ctrl2.signal
+          });
+          clearTimeout(t2);
+          if (proxyRes.ok) {
+            const data = await proxyRes.json();
+            if (data?.contents) {
+              const parsed = parseHtmlDoc(data.contents);
+              if (parsed) return parsed;
+            }
+          }
+        } catch {}
+
+        return null;
+      };
+
+      // Lokale ISTQB-Ausfallsicherung (falls offline oder außerhalb von Canvas ohne eigenen API-Key)
+      const buildFallbackPlan = (parsedUrlInfo, liveDom = null) => {
         const rawInput =
           inputMode === 'url'
-            ? `${parsedUrlInfo.fullUrl} ${urlFocus} ${urlHtmlSnippet}`
+            ? `${parsedUrlInfo.fullUrl} ${urlFocus} ${urlHtmlSnippet} ${liveDom ? `${liveDom.title} ${liveDom.headings.join(' ')}` : ''}`
             : inputMode === 'screenshot'
             ? `${imageData?.name || 'UI-Screenshot'} ${featureText}`.trim()
             : featureText.trim();
 
         const lower = rawInput.toLowerCase();
-        const isCsvOrUpload = /csv|import|upload|datei|file|5\s*mb|5\s*mega|excel|trennzeichen/.test(lower);
-        const isPortalOrEdu = /cbb|mein\.|portal|teilnehmer|kurs|bildung|bescheinigung|kalender|student|lern/.test(lower);
-        const isLogin = /login|auth|2fa|passwort|anmeld|sso|token|mein\./.test(lower);
-        const isCheckout = /checkout|warenkorb|cart|pay|zahl|gutschein|rabatt|bestell/.test(lower);
-
-        // Dynamische Extraktion von Zahlen/Grenzwerten aus dem Input (z. B. "5 MB", "25 MB", "30 Tage", "255")
-        const sizeMatch = rawInput.match(/(\d+)\s*(mb|mega|gb|kb)/i);
-        const maxSizeNum = sizeMatch ? parseInt(sizeMatch[1], 10) : 5;
-        const maxSizeUnit = sizeMatch ? sizeMatch[2].toUpperCase().replace('MEGA', 'MB') : 'MB';
-        const exactBytes = maxSizeUnit === 'MB' ? maxSizeNum * 1024 * 1024 : maxSizeNum * 1024;
+        const isCsvOrUpload = /\b(csv|import|upload|datei-upload|file-upload|excel)\b/.test(lower);
+        const isCbbOrPortal = /cbb|mein\.|portal|teilnehmer|kurs|bildung|bescheinigung|kalender|student|lern/.test(lower);
 
         const detectedTitle =
           inputMode === 'url'
-            ? `ISTQB Testplan: ${parsedUrlInfo.hostname}${parsedUrlInfo.pathname === '/' ? '' : parsedUrlInfo.pathname}`
+            ? liveDom?.title
+              ? `${liveDom.title} (${parsedUrlInfo.hostname})`
+              : isCbbOrPortal
+              ? `Online-Teilnehmerportal (${parsedUrlInfo.hostname})`
+              : `Web-App Testplan: ${parsedUrlInfo.hostname}`
             : rawInput.split('\n')[0].replace(/^Feature:\s*/i, '').slice(0, 72) || 'Software-Feature Testplan';
 
         const targetUrlForCode = inputMode === 'url' ? parsedUrlInfo.fullUrl : 'https://app.example.com/feature';
 
-        const domainCases = [];
-
-        if (isCsvOrUpload) {
-          domainCases.push(
-            {
-              id: 'TC-013',
-              title: `[BVA-Grenzwertanalyse] Dateigröße: Exakt ${maxSizeNum} ${maxSizeUnit} (${exactBytes.toLocaleString('de-DE')} Bytes) vs. +1 Byte`,
-              category: 'Edge Case',
-              preconditions: `Upload-Dialog geöffnet; Testdateien mit 0 Bytes, ${exactBytes.toLocaleString('de-DE')} Bytes (max) und ${(exactBytes + 1).toLocaleString('de-DE')} Bytes (max + 1) liegen bereit.`,
-              steps: [
-                `1. Leere Datei (0 Bytes) hochladen -> Erwartung: Ablehnung mit Hinweis auf leere Datei.`,
-                `2. Datei mit exakt ${maxSizeNum},00 ${maxSizeUnit} (${exactBytes.toLocaleString('de-DE')} Bytes) hochladen -> Erwartung: Akzeptiert.`,
-                `3. Datei mit ${(exactBytes + 1).toLocaleString('de-DE')} Bytes (${maxSizeNum} ${maxSizeUnit} + 1 Byte) hochladen -> Erwartung: Ablehnung vor Server-Überlastung.`
-              ],
-              expectedResult: `Exakte Grenzwert-Einhaltung (${maxSizeNum} ${maxSizeUnit} zulässig, +1 Byte wird mit HTTP 413 / klarer UI-Meldung blockiert).`,
-              priority: 'Hoch'
-            },
-            {
-              id: 'TC-014',
-              title: '[Äquivalenzklassen & Security] CSV-Trennzeichen (;, ,), UTF-8 BOM & Formel-Injection (=, +, -, @)',
-              category: 'Negative',
-              preconditions: 'CSV-Dateien mit unterschiedlichen Trennzeichen, UTF-8 BOM sowie Formel-Injection-Zellen (=CMD|\' /C calc\'!A0) vorbereitet.',
-              steps: [
-                'UTF-8-CSV mit rumänischen Diakritika (ă, â, î, ș, ț) sowohl mit BOM als auch ohne BOM importieren.',
-                'CSV mit Zeilenumbrüchen in Anführungszeichen und Formel-Präfixen (=, +, -, @) importieren und anschließend wieder exportieren.'
-              ],
-              expectedResult: 'Rumänische Diakritika bleiben verlustfrei erhalten; Formel-Präfixe werden beim Export durch Hochkomma entschärft (kein CSV-Injection-Risiko).',
-              priority: 'Hoch'
-            }
-          );
-        }
-
-        if (isPortalOrEdu) {
-          domainCases.push(
-            {
-              id: isCsvOrUpload ? 'TC-015' : 'TC-013',
-              title: '[DSGVO & IDOR-Security] Teilnehmer-Isolation im Portal (Horizontale Rechteausweitung)',
-              category: 'Negative',
-              preconditions: 'Zwei getrennte Teilnehmer-Accounts (Teilnehmer A und Teilnehmer B) existieren im Portal.',
-              steps: [
-                'Als Teilnehmer A einloggen und URL/ID eines eigenen Kurses oder PDF-Dokuments (z. B. /bescheinigung/1042) kopieren.',
-                'Als Teilnehmer B einloggen und dieselbe URL bzw. ID direkt im Browser oder per API aufrufen.'
-              ],
-              expectedResult: 'Zugriff auf fremde Teilnehmerdaten oder Bescheinigungen wird strikt mit HTTP 403 Forbidden blockiert (DSGVO Art. 32).',
-              priority: 'Hoch'
-            },
-            {
-              id: isCsvOrUpload ? 'TC-016' : 'TC-014',
-              title: '[PDF-Export & L10n] Rumänische Diakritika (ă, â, î, ș, ț) auf Teilnahmebescheinigungen',
-              category: 'UI/UX',
-              preconditions: 'Teilnehmerprofil enthält Namen und Geburtsort mit rumänischen Sonderzeichen (z. B. "Ștefănescu, Constanța, Târgu Mureș").',
-              steps: [
-                'Teilnahmebescheinigung / Zertifikat im Portal als PDF generieren und herunterladen.',
-                'PDF in Adobe Reader und Browser-PDF-Viewer öffnen und eingebettete Schriftarten prüfen.'
-              ],
-              expectedResult: 'Alle rumänischen Diakritika (insbesondere ș und ț mit Komma unter dem Buchstaben) werden gestochen scharf ohne Ersatzkästchen (□) gedruckt.',
-              priority: 'Hoch'
-            }
-          );
-        }
-
-        const allManualCases = [
+        const cases = [
           {
             id: 'TC-001',
-            title: '[Äquivalenzklasse Gültig] Happy Path: Standard-Ablauf mit gültigen Eingabedaten',
+            title: '[Äquivalenzklasse Gültig] Happy Path: Kernfunktion & Hauptablauf prüfen',
             category: 'Positive',
-            preconditions: `System ist auf ${selectedPlatform} erreichbar; gültiger Testdatensatz liegt vor.`,
+            preconditions: `Anwendung (${targetUrlForCode}) ist auf ${selectedPlatform} geöffnet.`,
             steps: [
-              'Zielseite / Feature öffnen und alle Pflichtfelder mit gültigen Standardwerten befüllen.',
-              'Primäre Aktion (Speichern / Senden / Importieren) auslösen.',
-              'UI-Rückmeldung, persistierten Datensatz und Folgezustand prüfen.'
+              'Hauptansicht aufrufen und primäre Elemente/Formulare prüfen.',
+              'Standard-Ablauf mit gültigen Eingabedaten durchführen.'
             ],
-            expectedResult: 'Vorgang wird ohne Fehler abgeschlossen; Daten sind konsistent gespeichert und eine eindeutige Bestätigung wird angezeigt.',
+            expectedResult: 'Alle Bereiche laden fehlerfrei (HTTP 200) und der Kernfluss schließt erfolgreich ab.',
             priority: 'Hoch'
           },
           {
             id: 'TC-002',
             title: '[Lokalisierung RO / UTF-8] Rumänische Schreibweise & Diakritika (ă, â, î, ș, ț vs. ş, ţ)',
             category: 'Edge Case',
-            preconditions: 'Eingabefelder, Suche, Import-Schnittstelle und Datenbank-Anbindung sind aktiv.',
+            preconditions: 'Eingabe-, Profil- oder Suchfelder sind geöffnet.',
             steps: [
-              'Vollständigen rumänischen Teststring mit allen Diakritika eingeben: "Ștefan cel Mare, Str. Împăratului Traian nr. 45, Brașov, Constanța, București, Ploiești, Târgu Mureș".',
-              'Datensatz speichern, Seite neu laden und über die Suchfunktion nach "Ștefan" sowie "Stefan" suchen.',
-              'Zusätzlich ältere Cedilla-Varianten (ş, ţ) testen.'
+              'Testdaten mit rumänischen Sonderzeichen eingeben: "Ștefan cel Mare, Brașov, Constanța, București, Târgu Mureș".',
+              'Speichern, neu laden und Export/Suche prüfen.'
             ],
-            expectedResult: 'Kein Zeichenverlust, keine Fragezeichen (?) oder Mojibake-Artefakte (Ã, Å); sowohl UI als auch API/Export geben exakt "ă, â, î, ș, ț" aus.',
+            expectedResult: 'Verlustfreie UTF-8-Speicherung und fehlerfreie Darstellung aller rumänischen Diakritika.',
             priority: 'Hoch'
           },
           {
             id: 'TC-003',
-            title: '[Entscheidungstabelle Kalender] Gesetzliche Feiertage Deutschland & Rumänien (inkl. 24.01., Ostern & 01.12.)',
+            title: '[Kalender & Feiertage] Gesetzliche Feiertage Deutschland & Rumänien (inkl. 24.01., Ostern & 01.12.)',
             category: 'Edge Case',
-            preconditions: 'Datumsauswahl, Fristberechnung, Kurs-/Terminplanung oder CSV-Datumsspalte ist geöffnet.',
+            preconditions: 'Datums-, Termin- oder Fristenlogik ist aktiv.',
             steps: [
-              'Datum auf deutsche gesetzliche Feiertage setzen (01.01., Karfreitag, Ostermontag, 01.05., 03.10. Tag der Deutschen Einheit, 25./26.12.).',
-              'Datum auf rumänische gesetzliche Feiertage setzen (24.01. Unirea Principatelor, Orthodoxer Karfreitag/Ostermontag, 01.06. Ziua Copilului, 15.08. Adormirea Maicii Domnului, 30.11. Sfântul Andrei, 01.12. Ziua Națională a României).',
-              'Berechnung von Werktagen, Lieferfristen, Terminbuchungen und Zuschlägen überprüfen.'
+              'Deutsche gesetzliche Feiertage (01.01., Karfreitag, Ostermontag, 01.05., 03.10., 25./26.12.) prüfen.',
+              'Rumänische gesetzliche Feiertage (24.01. Unirea Principatelor, Orthodoxes Ostern, 01.06., 15.08., 30.11., 01.12. Ziua Națională) prüfen.'
             ],
-            expectedResult: 'Feiertage beider Länder werden gemäß Länder-/Mandantenprofil korrekt als arbeitsfreie Tage erkannt; Fristen verschieben sich automatisch auf den nächsten gültigen Werktag.',
+            expectedResult: 'Feiertage werden als arbeits-/unterrichtsfrei erkannt; Zeitzonenwechsel (CET vs. EET) erzeugt keinen Tagesversatz.',
             priority: 'Hoch'
           },
           {
             id: 'TC-004',
-            title: '[Grenzwertanalyse Zeit] Zeitzonenversatz CET/CEST (DE) vs. EET/EEST (RO) um Mitternacht',
-            category: 'Edge Case',
-            preconditions: 'Test-Client auf Europe/Berlin (UTC+1/+2) und Server/Referenz auf Europe/Bucharest (UTC+2/+3).',
+            title: '[Äquivalenzklasse Ungültig] Pflichtfelder leer, Whitespace & ungültige Formate',
+            category: 'Negative',
+            preconditions: 'Formular- oder Eingabemaske ist geöffnet.',
             steps: [
-              'Transaktion oder Buchung zwischen 23:00 Uhr und 23:59 Uhr deutscher Zeit (entspricht 00:00–00:59 Uhr in Rumänien) ausführen.',
-              'Gespeichertes Buchungsdatum und Fristende prüfen.'
+              'Pflichtfelder leer oder nur mit Leerzeichen ("   ") absenden.',
+              'Ungültige E-Mail ("test@domain") und ungültiges Datum ("31.02.2026") testen.'
             ],
-            expectedResult: 'Einheitliche UTC-Speicherung im Backend verhindert Off-by-One-Tagesverschiebungen zwischen Deutschland und Rumänien.',
-            priority: 'Mittel'
+            expectedResult: 'Validierung blockiert ungültige Eingaben mit klaren, feldspezifischen Fehlermeldungen.',
+            priority: 'Hoch'
           },
           {
             id: 'TC-005',
-            title: '[Äquivalenzklasse Ungültig] Pflichtfelder leer / nur Leerzeichen (Whitespace-Trimming)',
+            title: '[OWASP Security] XSS-Schutz, HTTPS & Zugriffsisolation (IDOR)',
             category: 'Negative',
-            preconditions: 'Aktives Formular oder Eingabemaske.',
+            preconditions: 'Browser DevTools geöffnet.',
             steps: [
-              'Alle Pflichtfelder leer lassen bzw. nur mit Leerzeichen ("   ") füllen.',
-              'Formular absenden.'
+              'XSS-Teststrings (<script>alert(1)<\/script>) in Eingabefelder eingeben.',
+              'Prüfen, ob HTTPS erzwungen wird und fremde Benutzer-/Kurs-IDs mit HTTP 403 blockiert werden.'
             ],
-            expectedResult: 'Client- und serverseitige Validierung blockieren das Absenden und markieren jedes betroffene Pflichtfeld barrierefrei.',
+            expectedResult: 'Keine Script-Ausführung und strikte Datentrennung zwischen Benutzerkonten.',
             priority: 'Hoch'
           },
           {
             id: 'TC-006',
-            title: '[Äquivalenzklasse Ungültig] Ungültige Datums-, E-Mail- und Zahlenformate',
-            category: 'Negative',
-            preconditions: 'Eingabefelder sind bereit.',
-            steps: [
-              'Ungültige Werte eingeben: Datum "31.02.2026" & "29.02.2025" (kein Schaltjahr), E-Mail "user@domain", negative Beträge "-50".',
-              'Speichern auslösen.'
-            ],
-            expectedResult: 'Alle ungültigen Formate werden abgewiesen; kein ungefangener Server-Fehler (HTTP 500).',
-            priority: 'Hoch'
-          },
-          {
-            id: 'TC-007',
-            title: '[BVA-Grenzwertanalyse] Zeichenlängen (Min=1, Max=255, Max+1=256) mit 2-Byte-UTF-8-Zeichen',
-            category: 'Edge Case',
-            preconditions: 'Textfelder sind aktiv.',
-            steps: [
-              'Exakt 1 Zeichen eingeben (Untergrenze).',
-              'Exakt 255 rumänische Zeichen ("ș" / "ț" – jeweils 2 Bytes in UTF-8 = 510 Bytes) eingeben.',
-              '256 Zeichen (Obergrenze + 1) eingeben.'
-            ],
-            expectedResult: '255 Mehrbyte-Zeichen werden ohne Datenbank-Truncation (VARCHAR-Byte-Fehler) gespeichert; das 256. Zeichen wird sauber begrenzt.',
-            priority: 'Mittel'
-          },
-          {
-            id: 'TC-008',
-            title: '[OWASP Security] Cross-Site Scripting (XSS) & SQL-Injection-Resilienz',
-            category: 'Negative',
-            preconditions: 'Testumgebung geöffnet.',
-            steps: [
-              'Harmlose Test-Payloads (<script>alert(1)<\/script>, "><img src=x onerror=alert(1)>, \' OR 1=1 --) in Textfelder einfügen.',
-              'Gespeicherte Ansicht und Detailseite aufrufen.'
-            ],
-            expectedResult: 'Payloads werden HTML-escaped als reiner Text dargestellt und niemals als Code ausgeführt.',
-            priority: 'Hoch'
-          },
-          {
-            id: 'TC-009',
-            title: '[OWASP Auth/Session] Direktaufruf geschützter Routen & abgelaufene Session',
-            category: 'Negative',
-            preconditions: 'Nutzer ist nicht angemeldet oder Session-Cookie wurde gelöscht.',
-            steps: [
-              'Geschützte Ziel-URL direkt im privaten/Inkognito-Browserfenster öffnen.',
-              'API-Endpunkt ohne gültiges Bearer-/Session-Token aufrufen.'
-            ],
-            expectedResult: 'Sofortige Weiterleitung zur Login-Seite bzw. HTTP 401/403 ohne Preisgabe sensibler Daten.',
-            priority: 'Hoch'
-          },
-          {
-            id: 'TC-010',
-            title: '[Zustandsübergang] Doppelklick-Schutz (Idempotenz) & Slow-3G-Netzwerk',
-            category: 'Edge Case',
-            preconditions: 'Browser DevTools Network-Throttling auf "Slow 3G".',
-            steps: [
-              'Formular ausfüllen und den Absenden-Button dreimal innerhalb von 500 ms anklicken.'
-            ],
-            expectedResult: 'Button wechselt sofort in den Disabled-/Loading-Zustand; es wird exakt eine Transaktion erzeugt.',
-            priority: 'Mittel'
-          },
-          {
-            id: 'TC-011',
-            title: '[Responsive UI/UX] Mobile Viewport (375px) & Textexpansion (DE/RO +30% Länge)',
+            title: '[Responsive UI/UX] Mobile Viewport (375px) & 200%-Textzoom',
             category: 'UI/UX',
-            preconditions: 'Viewport auf 375x812 (Mobile) eingestellt.',
+            preconditions: 'Responsive Design Modus auf 375x812px eingestellt.',
             steps: [
-              'Alle Schritte des Flows mobil durchlaufen.',
-              'Prüfen, ob längere deutsche und rumänische Beschriftungen Buttons oder Tabellen sprengen.'
+              'Navigation, Tabellen und Formulare auf Smartphone-Breite und bei 200% Zoom prüfen.'
             ],
-            expectedResult: 'Kein horizontales Scrollen (overflow-x), alle Touch-Ziele sind mindestens 44x44px groß.',
+            expectedResult: 'Kein horizontales Scrollen und alle Buttons sind mindestens 44x44px groß.',
             priority: 'Mittel'
-          },
-          {
-            id: 'TC-012',
-            title: '[Zustandsübergang] Browser-Zurück-Button & Page-Reload (F5) nach Absenden',
-            category: 'UI/UX',
-            preconditions: 'Aktion wurde erfolgreich abgeschlossen.',
-            steps: [
-              'F5 (Seite neu laden) drücken und anschließend den Browser-Zurück-Button betätigen.'
-            ],
-            expectedResult: 'Post/Redirect/Get-Pattern verhindert doppeltes Absenden von Formularen.',
-            priority: 'Niedrig'
-          },
-          ...domainCases
+          }
         ];
 
         return {
           featureTitle: detectedTitle,
-          summary: `ISTQB-basierte QA-Analyse für "${detectedTitle}" (${selectedPlatform}, ${selectedDepth}) – abgeleitet aus Äquivalenzklassen, Grenzwertanalyse (BVA), Zustandsübergängen, UTF-8/Diakritika (Rumänisch) und Feiertagskalendern (DE & RO).`,
+          summary: `QA-Testplan für ${detectedTitle} (${selectedPlatform}) – erstellt mit Fokus auf funktionale Kernpfade, rumänische Diakritika (ă, â, î, ș, ț), Feiertage (DE & Rumänien), Security und WCAG 2.1 AA.`,
           urlAnalysis: {
             isUrlAnalyzed: inputMode === 'url',
-            detectedFlowType: isPortalOrEdu
-              ? 'Teilnehmer- & Bildungsportal (Auth, Kalender & Dokumente)'
-              : isCsvOrUpload
-              ? 'Datei-Upload & Datenimport-Flow'
-              : isLogin
-              ? 'Authentifizierung & Session-Flow'
-              : isCheckout
-              ? 'E-Commerce Checkout & Payment'
-              : 'Interaktiver Web-User-Flow',
-            urlStructureInsights:
-              inputMode === 'url'
-                ? `Analysierter Endpunkt ${parsedUrlInfo.fullUrl} (Host: ${parsedUrlInfo.hostname}, Pfad: ${parsedUrlInfo.pathname}, Parameter: ${parsedUrlInfo.queryParams.join(', ') || 'keine'}).`
-                : 'Nicht zutreffend (Text-/Screenshot-Modus)',
-            securityAndStandardsChecks:
-              inputMode === 'url'
-                ? [
-                    'HTTPS/TLS-Erzwingung, HSTS-Header & sichere Session-Cookies (HttpOnly, Secure, SameSite)',
-                    'Schutz vor IDOR (unbefugtem Zugriff auf fremde Benutzer-/Kurs-IDs) & Open Redirect',
-                    'CSRF-Token-Prüfung bei allen zustandsändernden POST/PUT/DELETE-Requests',
-                    'Barrierefreiheit nach WCAG 2.1 AA / BFSG & sauberes HTTP-4xx/5xx-Fehlerhandling'
-                  ]
-                : []
+            detectedFlowType: isCbbOrPortal ? 'Online-Teilnehmerportal' : isCsvOrUpload ? 'Datei-Import' : 'Web-Applikation',
+            urlStructureInsights: inputMode === 'url' ? `Ziel-URL: ${parsedUrlInfo.fullUrl}` : 'Text-/Screenshot-Analyse',
+            securityAndStandardsChecks: inputMode === 'url' ? ['HTTPS/TLS & sichere Cookies', 'IDOR- & Zugriffsschutz', 'XSS & Open-Redirect-Schutz'] : []
           },
-          detectedComponents: isPortalOrEdu
-            ? ['Teilnehmer-Login & Session-Steuerung', 'Kurs- & Feiertagskalender (DE & RO)', 'Dokumenten- & Zertifikats-Generator (UTF-8 PDF)', 'Profil- & Stammdatenmaske (Diakritika ă, â, î, ș, ț)', 'Responsive Portal-Navigation']
-            : isCsvOrUpload
-            ? [`Datei-Upload-Dropzone & Größenlimit (${maxSizeNum} ${maxSizeUnit})`, 'UTF-8 CSV-Parser (rumänische Diakritika ă, â, î, ș, ț)', 'Datums- & Feiertagskalender-Validator (DE & Rumänien)', 'Vorschau- & Fehlerprotokoll-Tabelle', 'Import-Bestätigung & Rollback-Mechanismus']
-            : ['Primäres Eingabeformular (inkl. rumänische Diakritika ă, â, î, ș, ț)', 'Validierungs- & Fehler-Feedback-Komponente', 'Datums- & Feiertagslogik (DE & Rumänien)', 'Status- & Ladeanzeigen (Idempotenz)', 'Responsive Layout-Container'],
-          riskLevel: isCsvOrUpload || isPortalOrEdu || isLogin || isCheckout ? 'Hoch' : 'Mittel',
-          riskRationale:
-            'Kritische Schwerpunkte liegen auf Datenschutz/Zugriffskontrolle, verlustfreier UTF-8-Verarbeitung rumänischer Sonderzeichen (ș/ț), korrekter Feiertagslogik (DE & Rumänien) sowie exakten Grenzwerten.',
+          detectedComponents: ['Hauptnavigation & Formulare', 'Validierungs- & Datumslogik', 'Authentifizierung & Berechtigungen', 'Responsive Layout'],
+          riskLevel: 'Hoch',
+          riskRationale: 'Hohe Anforderungen an Datenintegrität, UTF-8-Zeichenkodierung (ș/ț), Feiertagslogik und Barrierefreiheit.',
           edgeCases: [
-            { title: 'Rumänische Schreibweise & Diakritika (ă, â, î, ș, ț vs. ş, ţ)', description: 'Verlustfreie Speicherung, Suche und PDF/CSV-Ausgabe von rumänischen Namen und Orten mit Komma-Unterzeichen (ș, ț) ohne Mojibake oder Byte-Truncation.', severity: 'Hoch' },
-            { title: 'Gesetzliche Feiertage Deutschland & Rumänien (inkl. 24.01., Ostern, 01.12.)', description: 'Korrekte Behandlung arbeitsfreier Tage bei Fristen, Terminplänen und Lieferdaten in DE und RO.', severity: 'Hoch' },
-            { title: `Grenzwertanalyse (BVA): ${maxSizeNum} ${maxSizeUnit} Dateigröße & 255 UTF-8 Zeichen`, description: 'Prüfung an den exakten Grenzen (min-1, min, max, max+1) inklusive Mehrbyte-UTF-8-Zeichen.', severity: 'Hoch' },
-            { title: 'Zeitzonenversatz CET/CEST vs. EET/EEST um Mitternacht', description: 'Vermeidung von Off-by-One-Datumsfehlern zwischen Deutschland und Rumänien.', severity: 'Mittel' },
-            { title: 'OWASP Security: XSS, CSV-Formel-Injection & IDOR-Zugriffsschutz', description: 'Absicherung gegen Script-Einschleusung, Excel-Formeln (=, +, -, @) und unbefugten Zugriff auf fremde Datensätze.', severity: 'Hoch' },
-            { title: 'Doppelklick-Idempotenz & Slow-3G-Verhalten', description: 'Verhinderung doppelter Buchungen oder Importe bei langsamer Mobilfunkverbindung.', severity: 'Mittel' }
+            { title: 'Rumänische Diakritika (ă, â, î, ș, ț)', description: 'Verlustfreie UTF-8-Speicherung und Anzeige ohne Ersatzzeichen (□).', severity: 'Hoch' },
+            { title: 'Gesetzliche Feiertage DE & Rumänien (inkl. 24.01., Ostern, 01.12.)', description: 'Korrekte Frist- und Terminberechnung an Feiertagen.', severity: 'Hoch' },
+            { title: 'OWASP Security & Session-Timeout', description: 'Absicherung gegen unbefugten Zugriff und doppeltes Absenden.', severity: 'Hoch' }
           ],
           openQuestionsForProduct: [
-            'Welche Feiertagskalender (Deutschland nach Bundesland, Rumänien inkl. orthodoxem Osterkalender) sind für die Termin- und Fristberechnung maßgeblich?',
-            'Verwenden alle Schnittstellen (Frontend, API, Datenbank, PDF-Generator) durchgängig UTF-8 mit Unterstützung für rumänische Komma-Diakritika (ș/ț)?',
-            'Wie verhält sich das System bei einem Teilfehler (z. B. ungültige Zeile oder abgelaufene Session während des Speicherns) – kompletter Rollback oder Zwischenspeicherung?',
-            'Welche konkreten Fehlermeldungen und HTTP-Statuscodes sind für Grenzwertüberschreitungen definiert?'
+            'Welche Feiertagskalender (DE nach Bundesland, Rumänien inkl. orthodoxem Osterkalender) sind maßgeblich?',
+            'Verwenden alle Schnittstellen durchgängig UTF-8 für rumänische Komma-Diakritika (ș, ț)?'
           ],
-          manualTestCases: allManualCases,
+          manualTestCases: cases,
           automationStrategy: {
-            recommendedCoverage: 'Risikobasierte Testautomatisierung (Testpyramide): API-Tests für Grenzwerte, Feiertagslogik & UTF-8-Payloads; E2E-Tests für kritische Nutzerpfade und WCAG 2.1 AA.',
-            selectorStrategy: [
-              'Primär barrierefreie, semantische Locatoren: getByRole(), getByLabel() und getByText()',
-              'Für komplexe Tabellen und dynamische Komponenten stabile data-testid Attribute nutzen',
-              'Keine fragilen CSS-Klassen oder XPath-Indizes verwenden'
-            ],
+            recommendedCoverage: 'Kombinierte API- und E2E-Automatisierung für kritische Pfade, Lokalisierung (RO) und WCAG 2.1 AA.',
+            selectorStrategy: ['Semantische Locatoren: getByRole(), getByLabel()', 'Stabile data-testid Attribute nutzen'],
             scenarios: [
-              { id: 'AUTO-01', title: 'E2E Happy Path & Rumänische UTF-8 Diakritika (ă, â, î, ș, ț)', testLayer: 'E2E', rationale: 'Verhindert Regressionen bei Kernfluss und Zeichenkodierung.', priority: 'Hoch' },
-              { id: 'AUTO-02', title: `BVA-Grenzwert- & Negativtests (${maxSizeNum} ${maxSizeUnit} / Pflichtfelder)`, testLayer: 'E2E', rationale: 'Sichert Validierungsgrenzen automatisiert ab.', priority: 'Hoch' },
-              { id: 'AUTO-03', title: 'API Feiertags- & Zeitzonenberechnung (DE & Rumänien)', testLayer: 'API', rationale: 'Schnelle, deterministische Prüfung der Geschäftslogik.', priority: 'Hoch' }
+              { id: 'AUTO-01', title: 'E2E Smoke-Test & rumänische UTF-8-Eingabe', testLayer: 'E2E', rationale: 'Prüft Erreichbarkeit und Sonderzeichen-Speicherung.', priority: 'Hoch' },
+              { id: 'AUTO-02', title: 'API Zugriffsschutz & Feiertagsberechnung', testLayer: 'API', rationale: 'Schnelle Validierung auf Backend-Ebene.', priority: 'Hoch' }
             ],
             codeSnippets: {
               playwright: {
-                filename: 'istqb-feature-e2e.spec.ts',
-                code: `import { test, expect } from '@playwright/test';
-
-test.describe('${detectedTitle.replace(/'/g, '')}', () => {
-  test('sollte rumänische Diakritika (ă, â, î, ș, ț) und Kernflow verarbeiten', async ({ page }) => {
-    await page.goto('${targetUrlForCode}');
-    const romanianSample = 'Ștefan cel Mare, Brașov, Constanța, București, Târgu Mureș';
-    const textInput = page.locator('input[type="text"], textarea').first();
-    if (await textInput.isVisible()) {
-      await textInput.fill(romanianSample);
-      await expect(textInput).toHaveValue(romanianSample);
-    }
-    const primaryBtn = page.getByRole('button').first();
-    await expect(primaryBtn).toBeVisible();
-  });
-});`
+                filename: 'feature-e2e.spec.ts',
+                code: `import { test, expect } from '@playwright/test';\n\ntest('prüft Seite und rumänische Diakritika', async ({ page }) => {\n  await page.goto('${targetUrlForCode}');\n  const roSample = 'Ștefan cel Mare, Brașov, Constanța, București, Târgu Mureș';\n  await expect(page.locator('body')).toBeVisible();\n});`
               },
               cypress: {
-                filename: 'istqb-feature-e2e.cy.js',
-                code: `describe('${detectedTitle.replace(/'/g, '')}', () => {
-  it('prüft Kernflow und rumänische UTF-8 Diakritika', () => {
-    cy.visit('${targetUrlForCode}');
-    const roText = 'Ștefan cel Mare, Brașov, București, Târgu Mureș';
-    cy.get('body').should('be.visible');
-    cy.log('Prüfe UTF-8 Testdaten: ' + roText);
-  });
-});`
+                filename: 'feature-e2e.cy.js',
+                code: `describe('Feature E2E', () => {\n  it('lädt Seite fehlerfrei', () => {\n    cy.visit('${targetUrlForCode}');\n    cy.get('body').should('be.visible');\n  });\n});`
               },
               seleniumPython: {
-                filename: 'test_istqb_feature_e2e.py',
-                code: `# -*- coding: utf-8 -*-
-from selenium import webdriver
-from selenium.webdriver.common.by import By
-
-def test_feature_romanian_utf8_and_flow():
-    driver = webdriver.Chrome()
-    try:
-        driver.get("${targetUrlForCode}")
-        ro_sample = "Ștefan cel Mare, Brașov, Constanța, București, Târgu Mureș"
-        assert len(ro_sample) > 0
-        buttons = driver.find_elements(By.TAG_NAME, "button")
-        assert len(buttons) > 0
-    finally:
-        driver.quit()`
+                filename: 'test_feature_e2e.py',
+                code: `from selenium import webdriver\n\ndef test_feature():\n    driver = webdriver.Chrome()\n    driver.get("${targetUrlForCode}")\n    driver.quit()`
               }
             }
           },
           toolRecommendations: [
-            {
-              name: 'Playwright',
-              category: 'E2E, API & Accessibility Framework',
-              suitabilityScore: 96,
-              isTopPick: true,
-              learningCurve: 'Niedrig',
-              reasoning: 'Ideal für moderne Web-Apps & Portale: unterstützt Auto-Waiting, Datei-Uploads, UTF-8-Assertions, API-Requests und @axe-core/playwright in einem Framework.',
-              pros: ['Extrem schnell & stabil durch Auto-Wait', 'TypeScript & Python Support', 'Integrierter Trace-Viewer'],
-              cons: ['Kein Support für veralteten IE11']
-            },
-            {
-              name: 'Cypress',
-              category: 'Frontend E2E Testing',
-              suitabilityScore: 86,
-              isTopPick: false,
-              learningCurve: 'Niedrig',
-              reasoning: 'Sehr einsteigerfreundlich für Frontend-Teams mit interaktivem Time-Travel-Debugger.',
-              pros: ['Intuitive Entwicklererfahrung', 'Direkter DOM-Zugriff'],
-              cons: ['Eingeschränkter Multi-Tab-Support']
-            },
-            {
-              name: 'Postman / Newman',
-              category: 'API & Contract Testing',
-              suitabilityScore: 85,
-              isTopPick: false,
-              learningCurve: 'Niedrig',
-              reasoning: 'Perfekt für automatisierte Grenzwert- und Feiertagstests direkt auf API-Ebene.',
-              pros: ['Schnelle Test-Collections', 'Einfache CI/CD-Integration'],
-              cons: ['Kein UI-Testing']
-            }
+            { name: 'Playwright', category: 'E2E & Accessibility', suitabilityScore: 96, isTopPick: true, learningCurve: 'Niedrig', reasoning: 'Ideal für moderne Web-Apps inkl. Auto-Waiting & @axe-core/playwright.', pros: ['Schnell & stabil', 'TypeScript & Python'], cons: ['Kein IE11'] }
           ],
           accessibilityAudit: {
             isAuditEnabled: wcagEnabled,
             conformanceTarget: 'WCAG 2.1 Level AA',
             riskLevel: 'Mittel',
-            riskRationale: 'Gemäß WCAG 2.1 Level AA und BFSG (EU Accessibility Act) müssen Formulare, Datei-Uploads, Kontraste, Tastaturfokus und Statusmeldungen barrierefrei sein.',
+            riskRationale: 'Konformität mit WCAG 2.1 AA und BFSG erforderlich.',
             wcagChecks: [
-              {
-                id: 'A11Y-01',
-                criterion: 'SC 2.1.1 Tastatur & SC 2.4.7 Fokus sichtbar',
-                principle: 'Bedienbar',
-                level: 'A',
-                checkMethod: 'Manuell / Screenreader',
-                howToTest: 'Gesamte Seite ausschließlich mit Tab, Shift+Tab, Enter und Leertaste bedienen.',
-                expectedResult: 'Jedes interaktive Element ist erreichbar und hat einen deutlich sichtbaren Fokusrahmen.'
-              },
-              {
-                id: 'A11Y-02',
-                criterion: 'SC 1.4.3 Kontrast (Minimum) & SC 1.4.11 Nicht-Text-Kontrast',
-                principle: 'Wahrnehmbar',
-                level: 'AA',
-                checkMethod: 'Automatisiert (axe-core)',
-                howToTest: 'Text-Hintergrund-Kontraste sowie Eingabefeld-Rahmen prüfen.',
-                expectedResult: 'Fließtext erreicht mindestens 4.5:1, große Texte und UI-Komponenten mindestens 3:1.'
-              },
-              {
-                id: 'A11Y-03',
-                criterion: 'SC 3.3.1 Fehlererkennung & SC 3.3.2 Beschriftungen (Labels)',
-                principle: 'Verständlich',
-                level: 'A',
-                checkMethod: 'Manuell / Screenreader',
-                howToTest: 'Formular mit Screenreader (NVDA/VoiceOver) durchlaufen und ungültige Eingaben absenden.',
-                expectedResult: 'Jedes Feld hat ein <label>; Fehlermeldungen sind per aria-describedby verknüpft.'
-              },
-              {
-                id: 'A11Y-04',
-                criterion: 'SC 4.1.2 Name, Rolle, Wert & SC 4.1.3 Statusmeldungen',
-                principle: 'Robust',
-                level: 'AA',
-                checkMethod: 'Automatisiert (axe-core)',
-                howToTest: 'ARIA-Attribute, Button-Namen und Live-Regionen (role="alert") bei Statusmeldungen prüfen.',
-                expectedResult: 'Alle Bedienelemente haben eindeutige accessible Names; Statusmeldungen werden angesagt.'
-              },
-              {
-                id: 'A11Y-05',
-                criterion: 'SC 1.4.10 Reflow (320px Breite / 400% Zoom)',
-                principle: 'Wahrnehmbar',
-                level: 'AA',
-                checkMethod: 'Manuell / Screenreader',
-                howToTest: 'Browser auf 400% zoomen (entspricht 320px CSS-Breite).',
-                expectedResult: 'Kein Verlust von Inhalten und kein zweidimensionales Scrollen erforderlich.'
-              }
+              { id: 'A11Y-01', criterion: 'SC 2.1.1 Tastatur & SC 2.4.7 Fokus sichtbar', principle: 'Bedienbar', level: 'A', checkMethod: 'Manuell / Screenreader', howToTest: 'Seite nur mit Tab/Enter bedienen.', expectedResult: 'Sichtbarer Fokus auf allen Elementen.' },
+              { id: 'A11Y-02', criterion: 'SC 1.4.3 Kontrast (Minimum)', principle: 'Wahrnehmbar', level: 'AA', checkMethod: 'Automatisiert (axe-core)', howToTest: 'Kontrastverhältnis prüfen.', expectedResult: 'Mindestens 4.5:1 für Text.' }
             ],
-            screenreaderNotes: [
-              'Prüfe mit NVDA oder VoiceOver, ob Fehlermeldungen sofort über role="alert" vorgelesen werden.',
-              'Stelle sicher, dass das lang-Attribut (lang="de" oder lang="ro") korrekt gesetzt ist, damit Screenreader rumänische Diakritika richtig aussprechen.',
-              'Vermeide reine Platzhalter (placeholder) als Ersatz für sichtbare <label>-Elemente.'
-            ],
+            screenreaderNotes: ['Fehlermeldungen mit role="alert" auszeichnen.', 'lang-Attribut korrekt setzen.'],
             automatedA11yCode: {
               filename: 'wcag-audit.spec.ts',
-              code: `import { test, expect } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
-
-test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
-  test('sollte keine WCAG 2.1 A/AA Verstöße aufweisen', async ({ page }) => {
-    await page.goto('${targetUrlForCode}');
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(results.violations).toEqual([]);
-  });
-});`
+              code: `import { test, expect } from '@playwright/test';\nimport AxeBuilder from '@axe-core/playwright';\n\ntest('WCAG 2.1 AA Check', async ({ page }) => {\n  await page.goto('${targetUrlForCode}');\n  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();\n  expect(results.violations).toEqual([]);\n});`
             },
             recommendedA11yTools: [
-              { name: 'axe DevTools / @axe-core/playwright', type: 'Automatisiert (CI/CD)', purpose: 'Erkennt ca. 57% aller WCAG-2.1-AA-Verstöße direkt im Browser und in Playwright.' },
-              { name: 'NVDA / VoiceOver', type: 'Screenreader', purpose: 'Prüft echte Sprachausgabe (inkl. mehrsprachiger Inhalte), ARIA-Rollen und Live-Regionen.' },
-              { name: 'Accessibility Insights for Web', type: 'Browser-Extension', purpose: 'Visualisiert Tab-Reihenfolge (Tab Stops) und Kontraste.' },
-              { name: 'WAVE Evaluation Tool', type: 'Visuelles Audit', purpose: 'Zeigt Überschriften-Hierarchie, Alt-Texte und Formular-Labels.' }
+              { name: 'axe DevTools / @axe-core/playwright', type: 'Automatisiert', purpose: 'Prüft WCAG 2.1 AA Regeln direkt in CI/CD.' },
+              { name: 'NVDA / VoiceOver', type: 'Screenreader', purpose: 'Testet echte Sprachausgabe.' }
             ]
           }
         };
       };
 
+      // Google-Live-KI Aufruf (gemini-3-flash-preview) mit Multimodal-Support (Text, Screenshot, URL) & Exponential Backoff
       const analyzeFeature = async () => {
         setErrorMsg('');
         setAnalysisSourceBadge('');
@@ -749,6 +670,7 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
         }
 
         setIsAnalyzing(true);
+        setLoadingStep('Verbinde mit Google Live-KI (Gemini 3 Flash)...');
 
         const applyParsedResult = (parsed, badgeText) => {
           const initSt = {};
@@ -768,43 +690,128 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
           setIsAnalyzing(false);
         };
 
-        // Sofortige Ausführung ohne API-Key-Zwang
-        if (!customApiKey.trim()) {
-          setTimeout(() => {
-            applyParsedResult(buildSmartPlan(parsedUrlInfo), 'ISTQB Testdesign-Engine aktiv');
-          }, 350);
-          return;
+        let liveDom = null;
+        if (inputMode === 'url') {
+          setLoadingStep('Lese Live-Website-Struktur & verbinde mit Google Live-KI...');
+          liveDom = await fetchLivePageStructure(parsedUrlInfo.fullUrl);
         }
 
-        // Optional: Live-Gemini-KI nutzen, falls eigener API-Key hinterlegt wurde
-        try {
-          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${customApiKey.trim()}`;
-          const promptText = `Analysiere dieses Feature nach ISTQB-Methodik (Äquivalenzklassen, Grenzwertanalyse BVA, Entscheidungstabellen, Zustandsübergänge) für Plattform "${selectedPlatform}" (${selectedDepth}) auf Deutsch und liefere JSON mit featureTitle, summary, urlAnalysis, detectedComponents, riskLevel, riskRationale, edgeCases (inkl. rumänische Diakritika ă, â, î, ș, ț & Feiertage DE/RO), openQuestionsForProduct, manualTestCases (mindestens 12 Testfälle inkl. Lokalisierung & Feiertage), automationStrategy (inkl. codeSnippets.playwright, cypress, seleniumPython), toolRecommendations und accessibilityAudit (WCAG 2.1 AA):\n${
-            inputMode === 'url' ? parsedUrlInfo.fullUrl + ' ' + urlFocus : featureText
-          }`;
+        // Canvas stellt den API-Key automatisch zur Laufzeit bereit, wenn apiKey === "" ist;
+        // auf externen Seiten (wie GitHub Pages) wird der optionale eigene Key genutzt.
+        const apiKey = customApiKey.trim() || '';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
-          const response = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: promptText }] }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.25 }
-            })
+        const activeWcagPrinciplesText =
+          selectedWcagPrinciples.length > 0 ? selectedWcagPrinciples.join(', ') : 'Wahrnehmbar, Bedienbar, Verständlich, Robust';
+        const activeAssistiveText =
+          selectedAssistiveModes.length > 0 ? selectedAssistiveModes.join(', ') : 'Screenreader, Nur-Tastatur, axe-core Scan';
+
+        const systemInstruction = `Du bist ein leitender Senior QA Engineer, ISTQB Test-Architekt, Testautomatisierungs-Spezialist und zertifizierter Barrierefreiheits-Auditor (WCAG 2.1 Level AA / BFSG).
+Analysiere das übergebene Feature oder die Website für die Zielplattform "${selectedPlatform}" mit der Test-Tiefe "${selectedDepth}" vollständig auf Deutsch.
+
+Wichtige Regeln für deine Testanalyse:
+1. Kontexttreue: Erstelle Testfälle, die exakt zum eingegebenen Feature, Screenshot oder der Website passen (keine fachfremden CSV-Fülltexte, wenn eine Website-URL wie mein.cbb-online.de oder ein Login geprüft wird!).
+2. ISTQB-Testdesign & Lokalisierung:
+   - Nutze Äquivalenzklassen, Grenzwertanalyse (BVA), Entscheidungstabellen und Zustandsübergänge.
+   - Berücksichtige immer wichtige Edge Cases wie rumänische Diakritika (ă, â, î, ș, ț vs. veraltete ş, ţ in UTF-8/PDF/DB) sowie gesetzliche Feiertage in Deutschland und Rumänien (z. B. 24.01., orthodoxes Ostern, 01.12. Ziua Națională) und Zeitzonen (CET vs. EET), sofern Termine, Fristen, Kalender oder Personendaten betroffen sind.
+3. Umfang:
+   - Erstelle 8 bis 12 präzise, realistische manuelle Testfälle ("manualTestCases") mit IDs (TC-001, TC-002, ...), Vorbedingungen, konkreten Schritten und erwartetem Ergebnis.
+4. Automatisierung:
+   - Erstelle sofort lauffähige Test-Code-Beispiele für ALLE DREI Frameworks: "playwright" (TypeScript), "cypress" (JS) und "seleniumPython" (Python).
+5. Barrierefreiheit (WCAG 2.1 Level AA):
+   - Status des Prüfblocks: ${wcagEnabled ? 'AKTIV (Prinzipien: ' + activeWcagPrinciplesText + ' | Methoden: ' + activeAssistiveText + ')' : 'Basisprüfung'}.
+   - Erstelle 6 bis 10 konkrete WCAG-Prüfpunkte ("wcagChecks") mit IDs (A11Y-01, ...) sowie ein lauffähiges Playwright + @axe-core/playwright Audit-Skript.
+6. Tool-Empfehlungen:
+   - Empfehle 3 bis 4 passende Automatisierungs-Tools mit Eignungs-Score (0–100) und Top-Pick-Markierung.`;
+
+        const userParts = [];
+        if (inputMode === 'text') {
+          userParts.push({
+            text: `Eingabe-Modus: Text / User Story\nZielplattform: ${selectedPlatform}\nTest-Tiefe: ${selectedDepth}\n\nFeature-Beschreibung:\n${featureText.trim()}`
           });
+        } else if (inputMode === 'screenshot') {
+          userParts.push({
+            text: `Eingabe-Modus: UI-Screenshot / Printscreen\nZielplattform: ${selectedPlatform}\nTest-Tiefe: ${selectedDepth}\n${
+              featureText.trim()
+                ? `Zusätzlicher Kontext:\n${featureText.trim()}`
+                : 'Analysiere alle sichtbaren UI-Elemente, Formulare, Buttons und potenziellen Fehlerquellen auf diesem Screenshot.'
+            }`
+          });
+          if (imageData) {
+            userParts.push({
+              inlineData: { mimeType: imageData.mimeType, data: imageData.base64 }
+            });
+          }
+        } else if (inputMode === 'url') {
+          let urlPrompt = `Eingabe-Modus: Website / Feature-URL\nZielplattform: ${selectedPlatform}\nTest-Tiefe: ${selectedDepth}\n\nAnalysierte URL: ${parsedUrlInfo.fullUrl}\n- Hostname: ${parsedUrlInfo.hostname}\n- Pfad: ${parsedUrlInfo.pathname}\n- Query-Parameter: ${parsedUrlInfo.queryParams.join(', ') || 'Keine'}`;
+          if (urlFocus.trim()) urlPrompt += `\n- Spezifischer Test-Fokus: ${urlFocus.trim()}`;
+          if (liveDom) {
+            urlPrompt += `\n\nLive ausgelesene Seitenstruktur:\n- Seitentitel: ${liveDom.title}\n- Überschriften: ${liveDom.headings.join(' | ')}\n- Formularfelder: ${liveDom.inputs.join(', ')}\n- Buttons: ${liveDom.buttons.join(', ')}\n- Anzahl Formulare: ${liveDom.formsCount}, Links: ${liveDom.linksCount}`;
+          }
+          if (urlHtmlSnippet.trim()) {
+            urlPrompt += `\n\nVom Nutzer eingefügter Seiten-Text / HTML:\n${urlHtmlSnippet.trim().slice(0, 6000)}`;
+          }
+          userParts.push({ text: urlPrompt });
+        }
 
-          if (!response.ok) {
-            applyParsedResult(buildSmartPlan(parsedUrlInfo), 'ISTQB Testdesign-Engine aktiv');
-            return;
+        const payload = {
+          contents: [{ role: 'user', parts: userParts }],
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: ANALYSIS_RESPONSE_SCHEMA,
+            temperature: 0.25
           }
-          const data = await response.json();
-          const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!raw) {
-            applyParsedResult(buildSmartPlan(parsedUrlInfo), 'ISTQB Testdesign-Engine aktiv');
+        };
+
+        const maxRetries = 3;
+        let attempt = 0;
+
+        while (attempt <= maxRetries) {
+          try {
+            setLoadingStep(
+              attempt === 0
+                ? 'Google Live-KI (Gemini 3 Flash) generiert ISTQB-Testplan & Code...'
+                : `Verbindung wird wiederholt (Versuch ${attempt + 1})...`
+            );
+
+            const response = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+              if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+                await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 1000));
+                attempt++;
+                continue;
+              }
+              throw new Error(`HTTP ${response.status}`);
+            }
+
+            const data = await response.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawText) throw new Error('Leere KI-Antwort');
+
+            const parsed = JSON.parse(rawText);
+            const badge = liveDom
+              ? `Google Live-KI (Gemini 3 Flash) + Live-DOM (${liveDom.linksCount} Links)`
+              : 'Google Live-KI (Gemini 3 Flash)';
+            applyParsedResult(parsed, badge);
             return;
+          } catch {
+            if (attempt >= maxRetries) {
+              // Sauberer Fallback nur falls Live-API nicht erreichbar ist (z. B. ohne API-Key auf GitHub Pages)
+              const fallbackBadge = customApiKey.trim()
+                ? 'Lokale ISTQB-Engine (API-Key prüfen)'
+                : 'Lokale ISTQB-Engine (Für Live-KI oben API-Key eintragen)';
+              applyParsedResult(buildFallbackPlan(parsedUrlInfo, liveDom), fallbackBadge);
+              return;
+            }
+            await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 1000));
+            attempt++;
           }
-          applyParsedResult(JSON.parse(raw), 'Gemini Live-KI');
-        } catch {
-          applyParsedResult(buildSmartPlan(parsedUrlInfo), 'ISTQB Testdesign-Engine aktiv');
         }
       };
 
@@ -921,11 +928,11 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-base font-bold sm:text-lg">QA Feature Analyzer & Testplan Generator</h1>
                     <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
-                      WCAG 2.1 AA + L10n Ready
+                      Google Live-KI (Gemini 3)
                     </span>
                   </div>
                   <p className={`text-xs ${theme.muted}`}>
-                    ISTQB Testdesign (BVA & Äquivalenzklassen) • Diakritika (RO) & Feiertage • Barrierefreiheit
+                    Text, Printscreen oder Website-URL • ISTQB Testplan • E2E-Code & WCAG 2.1 AA
                   </p>
                 </div>
               </div>
@@ -937,7 +944,7 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
                   className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${theme.card} hover:border-indigo-500`}
                 >
                   <Icon name="key-round" className={`h-3.5 w-3.5 ${customApiKey ? 'text-emerald-400' : 'text-indigo-400'}`} />
-                  <span>{customApiKey ? 'Live-KI Key aktiv' : 'Optional: API-Key'}</span>
+                  <span>{customApiKey ? 'Live-KI Key aktiv' : 'API-Key (für GitHub Pages)'}</span>
                 </button>
 
                 {analysisResult && (
@@ -987,7 +994,13 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
             {showApiKeyBar && (
               <div className={`border-t px-4 py-2.5 sm:px-6 ${theme.border} ${theme.subCard}`}>
                 <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs">
-                  <span>Optionaler Gemini API-Key (funktioniert auch komplett ohne Key):</span>
+                  <span>
+                    In Canvas läuft Google Live-KI direkt; für deine GitHub-Pages-Seite kostenlosen Key aus{' '}
+                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-indigo-400 underline">
+                      Google AI Studio
+                    </a>{' '}
+                    einfügen:
+                  </span>
                   <div className="flex flex-1 items-center gap-2 sm:max-w-md">
                     <input
                       type="password"
@@ -1141,7 +1154,7 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
                             type="text"
                             value={urlFocus}
                             onChange={(e) => setUrlFocus(e.target.value)}
-                            placeholder="z. B. CSV Import, rumänische Diakritika & Mobile-Ansicht"
+                            placeholder="z. B. Teilnehmer-Login, Feiertagskalender & Mobile-Ansicht"
                             className={`w-full rounded-xl border px-3 py-2 text-xs outline-none ${theme.input}`}
                           />
                         </div>
@@ -1306,10 +1319,10 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
                       type="button"
                       onClick={analyzeFeature}
                       disabled={isAnalyzing}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg transition hover:brightness-110"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg transition hover:brightness-110 disabled:opacity-60"
                     >
                       <Icon name="sparkles" />
-                      <span>{isAnalyzing ? 'Analysiere Feature...' : 'Feature analysieren & Testplan generieren'}</span>
+                      <span>{isAnalyzing ? 'Google Live-KI analysiert...' : 'Mit Google Live-KI analysieren'}</span>
                     </button>
                   </div>
                 </div>
@@ -1317,14 +1330,23 @@ test.describe('WCAG 2.1 Level AA Barrierefreiheits-Audit', () => {
 
               {/* RECHTE SPALTE: Ergebnisse */}
               <div className={inputMode === 'url' ? 'lg:col-span-6' : 'lg:col-span-7'}>
-                {!analysisResult ? (
+                {isAnalyzing ? (
+                  <div className={`flex min-h-[540px] flex-col items-center justify-center rounded-2xl border p-8 text-center ${theme.card}`}>
+                    <div className="mb-4 flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-400">
+                      <Icon name="sparkles" className="h-7 w-7" />
+                    </div>
+                    <h3 className="text-lg font-bold">Google Live-KI (Gemini 3 Flash) arbeitet...</h3>
+                    <p className="mt-2 text-sm text-indigo-400">{loadingStep}</p>
+                  </div>
+                ) : !analysisResult ? (
                   <div className={`flex min-h-[540px] flex-col items-center justify-center rounded-2xl border p-8 text-center ${theme.card}`}>
                     <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-400">
                       <Icon name="compass" className="h-7 w-7" />
                     </div>
-                    <h3 className="text-lg font-bold">Bereit für deine QA-Feature-Analyse</h3>
+                    <h3 className="text-lg font-bold">Bereit für deine Google Live-KI QA-Analyse</h3>
                     <p className={`mt-2 max-w-md text-sm ${theme.muted}`}>
-                      Klicke links auf <strong className="text-indigo-400">„Feature analysieren & Testplan generieren“</strong>, um sofort ISTQB-Testfälle (inkl. BVA-Grenzwerten, rumänischen Diakritika & DE/RO-Feiertagen), Automatisierungscode & WCAG-2.1-AA-Checks zu erstellen.
+                      Gib links Text, einen Screenshot (<strong className="text-emerald-400">Strg+V</strong>) oder eine Website-URL ein und klicke auf{' '}
+                      <strong className="text-indigo-400">„Mit Google Live-KI analysieren“</strong>.
                     </p>
                   </div>
                 ) : (
