@@ -530,13 +530,19 @@
       const parseHtml = (html) => {
         const doc = new DOMParser().parseFromString(html, 'text/html');
         const title = (doc.querySelector('title')?.textContent || '').trim();
-        const headings = Array.from(doc.querySelectorAll('h1, h2, h3')).map(h => h.textContent.trim()).filter(Boolean).slice(0, 10);
-        const navLinks = Array.from(doc.querySelectorAll('nav a, header a, a')).map(a => a.textContent.trim()).filter(t => t.length > 1 && t.length < 40).slice(0, 15);
-        const inputs = Array.from(doc.querySelectorAll('input, select, textarea')).map(el => (el.getAttribute('placeholder') || el.getAttribute('name') || el.getAttribute('aria-label') || el.type || 'Eingabefeld')).slice(0, 12);
-        const buttons = Array.from(doc.querySelectorAll('button, input[type="submit"]')).map(b => (b.textContent || b.value || '').trim()).filter(Boolean).slice(0, 10);
-        const bodyText = (doc.body?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 1800);
-        if (!title && headings.length === 0 && inputs.length === 0 && navLinks.length === 0) return null;
-        return { title, headings, navLinks, inputs, buttons, bodyText };
+        const headings = Array.from(doc.querySelectorAll('h1, h2, h3')).map(h => h.textContent.trim()).filter(Boolean).slice(0, 12);
+        const headerLinks = Array.from(doc.querySelectorAll('header a, nav a')).map(a => a.textContent.trim()).filter(t => t.length > 1 && t.length < 45).slice(0, 15);
+        const mainLinks = Array.from(doc.querySelectorAll('main a, article a, section a')).map(a => a.textContent.trim()).filter(t => t.length > 1 && t.length < 45).slice(0, 15);
+        const footerLinks = Array.from(doc.querySelectorAll('footer a')).map(a => a.textContent.trim()).filter(t => t.length > 1 && t.length < 45).slice(0, 20);
+        const inputs = Array.from(doc.querySelectorAll('input, select, textarea')).map(el => {
+          const label = el.id ? (doc.querySelector(`label[for="${el.id}"]`)?.textContent?.trim() || '') : '';
+          return (label || el.getAttribute('placeholder') || el.getAttribute('name') || el.getAttribute('aria-label') || el.type || 'Eingabefeld').trim();
+        }).slice(0, 15);
+        const buttons = Array.from(doc.querySelectorAll('button, input[type="submit"], [role="button"]')).map(b => (b.textContent || b.value || '').trim()).filter(Boolean).slice(0, 12);
+        const footerText = (doc.querySelector('footer')?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+        const bodyText = (doc.body?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 2200);
+        if (!title && headings.length === 0 && inputs.length === 0 && headerLinks.length === 0 && footerLinks.length === 0) return null;
+        return { title, headings, headerLinks, mainLinks, footerLinks, inputs, buttons, footerText, bodyText };
       };
 
       const proxies = [
@@ -609,19 +615,26 @@
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
       const systemPrompt = `Du bist ein leitender Senior QA Engineer & ISTQB Test-Architekt.
-Befolge bei Website-Links zwingend diesen 3-Schritte-Ablauf:
-1. Link öffnen: Ermittle aus den übergebenen Live-DOM-Daten und Google Search Grounding exakt, welche Website/Anwendung unter dem Link läuft.
-2. Features anschauen: Liste ausschließlich die echten sichtbaren Funktionen, Formulare, Buttons, Menüs und Workflows der Seite auf.
-3. Testplan kreieren: Erstelle 6 bis 10 präzise manuelle Testfälle (TC-001 bis TC-010), die EXAKT diese erkannten Features der Seite prüfen.
+Deine Hauptaufgabe ist ein VOLLSTÄNDIGER, GRANULARER ELEMENT-FÜR-ELEMENT-TESTPLAN über ALLE Bereiche der Seite (Header, Main/Content, Formulare & Footer):
 
-WICHTIGE REGELN FÜR KONTEXTTREUE:
+Befolge zwingend diesen 3-Schritte-Ablauf:
+1. Seite/Screenshot/Link öffnen & komplett inspizieren:
+   - Erfasse JEDES sichtbare UI-Element getrennt nach Seitenbereich:
+     a) [Header / Navigation]: Brand/Logo, Untertitel, jeden einzelnen Navigations-Link.
+     b) [Main / Formular & Content]: Hauptüberschrift, jedes Eingabefeld (inkl. Pflichtfeld vs. Optional), jeden Action-Button und jeden Inline-Textlink.
+     c) [Footer]: Jede Footer-Spalte/Kategorie, jeden einzelnen Footer-Link und Copyright-Hinweise.
+2. Alle erkannten Elemente auflisten:
+   - Liste unter "detectedComponents" ALLE gefundenen Elemente mit Bereichs-Präfix auf (z. B. "[Header] Link: ...", "[Main] Input: ...", "[Main] Button: ...", "[Footer] Link: ...").
+3. Granularen Testplan für JEDES Element erstellen:
+   - Erstelle 12 bis 25 präzise manuelle Testfälle (TC-001, TC-002, ...), sodass JEDES erkannte Element (jeder Header-Link, jedes Formularfeld, jeder Button, jeder Inline-Link und jeder Footer-Link) einen eigenen, spezifischen Testfall erhält!
+   - Schreibe bei jedem Testfall den Seitenbereich in eckigen Klammern in den Titel, z. B. "[Header] Navigation-Link '...' prüfen", "[Main] Pflichtfeld '...' testen", "[Main] Optionales Feld '...' testen", "[Main] Button '...' testen", "[Footer] Link '...' prüfen".
+
+WICHTIGE REGELN:
 - Erfinde KEINE fachfremden Risiken oder Testfälle!
-- Füge Tests zu Kalendern/Feiertagen (DE/RO) NUR dann hinzu, wenn die Seite tatsächlich Datums-, Termin-, Buchungs- oder Kalenderfunktionen enthält.
-- Füge Tests zu rumänischen Diakritika (ă, â, î, ș, ț) NUR dann hinzu, wenn die Seite Texteingabefelder, Suche, Profil- oder Formularfelder besitzt.
-Berücksichtige zusätzlich:
-- ISTQB-Verfahren (Äquivalenzklassen, Grenzwertanalyse BVA, Zustandsübergänge) passend zu den tatsächlichen Seiten-Elementen.
-- Automatisierungscode für Playwright, Cypress und Selenium (Python) mit der echten URL.
-- WCAG 2.1 Level AA Prüfpunkte (${wcagActive ? principles.join(', ') : 'Basisprüfung'}) plus Playwright + @axe-core/playwright Code.
+- Füge Kalender-/Feiertagstests NUR hinzu, wenn die Seite wirklich Kalender/Datumsfelder hat.
+- Füge Diakritika-/UTF-8-Tests NUR bei echten Text-Eingabefeldern hinzu.
+- Generiere für Playwright (TypeScript), Cypress und Selenium (Python) Testcode, der sowohl Header, Formular-Interaktion als auch Footer-Links abdeckt.
+- Erstelle WCAG 2.1 Level AA Prüfpunkte (${wcagActive ? principles.join(', ') : 'Basisprüfung'}) plus Playwright + @axe-core/playwright Code.
 
 Antworte ausschließlich als valides JSON-Objekt mit exakt diesen Schlüsseln:
 {
@@ -649,20 +662,24 @@ Antworte ausschließlich als valides JSON-Objekt mit exakt diesen Schlüsseln:
 
       const parts = [];
       if (state.inputMode === 'url') {
-        let prompt = `Zielplattform: ${platform} | Test-Tiefe: ${depth}\nZu öffnender Link: ${normalizedUrl}\nHostname: ${hostname}\nTest-Fokus: ${$('urlFocusInput').value.trim() || 'Alle sichtbaren Hauptfeatures der Website'}`;
+        let prompt = `Zielplattform: ${platform} | Test-Tiefe: ${depth}\nZu öffnender Link: ${normalizedUrl}\nHostname: ${hostname}\nTest-Fokus: ${$('urlFocusInput').value.trim() || 'Alle sichtbaren Elemente in Header, Main-Content, Formularen und Footer einzeln testen'}`;
         if (liveDom) {
-          prompt += `\n\n[LIVE AUSGELESENE SEITEN-FEATURES]:\n- Seitentitel: ${liveDom.title}\n- Überschriften: ${liveDom.headings.join(' | ')}\n- Navigation/Links: ${liveDom.navLinks.join(', ')}\n- Eingabefelder: ${liveDom.inputs.join(', ')}\n- Buttons: ${liveDom.buttons.join(', ')}\n- Seitentext: ${liveDom.bodyText}`;
+          prompt += `\n\n[LIVE AUSGELESENE SEITEN-ELEMENTE NACH BEREICH]:\n- Seitentitel: ${liveDom.title}\n- [Header] Navigations-Links: ${liveDom.headerLinks.join(', ') || 'keine'}\n- [Main] Überschriften: ${liveDom.headings.join(' | ') || 'keine'}\n- [Main] Eingabefelder: ${liveDom.inputs.join(', ') || 'keine'}\n- [Main] Buttons: ${liveDom.buttons.join(', ') || 'keine'}\n- [Main] Content-Links: ${liveDom.mainLinks.join(', ') || 'keine'}\n- [Footer] Footer-Links: ${liveDom.footerLinks.join(', ') || 'keine'}\n- [Footer] Text/Copyright: ${liveDom.footerText || 'keine'}\n- Seitentext: ${liveDom.bodyText}`;
         } else {
-          prompt += `\n\nHinweis: Nutze Google Search Grounding für "${normalizedUrl}" und "${hostname}", um die genauen Features dieser Website nachzuschlagen und einen echten Testplan dafür zu erstellen.`;
+          prompt += `\n\nHinweis: Nutze Google Search Grounding für "${normalizedUrl}" und "${hostname}", um Header, Navigation, Formulare und Footer-Links dieser Website exakt zu ermitteln und für JEDES Element einen Testfall zu erstellen.`;
         }
         if ($('urlHtmlInput').value.trim()) {
-          prompt += `\n\nVom Nutzer eingefügter Seiteninhalt:\n${$('urlHtmlInput').value.trim().slice(0, 5000)}`;
+          prompt += `\n\nVom Nutzer eingefügter Seiteninhalt:\n${$('urlHtmlInput').value.trim().slice(0, 6000)}`;
         }
         parts.push({ text: prompt });
       } else if (state.inputMode === 'text') {
-        parts.push({ text: `Zielplattform: ${platform} | Test-Tiefe: ${depth}\nFeature-Beschreibung:\n${$('featureTextInput').value.trim()}` });
+        parts.push({ text: `Zielplattform: ${platform} | Test-Tiefe: ${depth}\nFeature-Beschreibung (zerlege jedes genannte UI-Element, Feld, Link und jede Sektion in eigene Testfälle):\n${$('featureTextInput').value.trim()}` });
       } else {
-        parts.push({ text: `Zielplattform: ${platform} | Test-Tiefe: ${depth}\nAnalysiere alle sichtbaren UI-Elemente dieses Screenshots.` });
+        parts.push({ text: `Zielplattform: ${platform} | Test-Tiefe: ${depth}\nAnalysiere diesen Screenshot VOLLSTÄNDIG von oben bis unten:
+1. Lies ALLE Elemente im Header / in der Top-Navigation einzeln aus.
+2. Lies ALLE Elemente im Hauptbereich (Überschriften, Eingabefelder, Labels, optionale Hinweise, Buttons, Inline-Links) einzeln aus.
+3. Lies ALLE Spalten, Überschriften, Links und Copyright-Hinweise im Footer einzeln aus.
+Erstelle für JEDES einzelne erkannte Element einen eigenen manuellen Testfall (TC-001, TC-002, ...)!` });
         parts.push({ inlineData: { mimeType: state.imageMime, data: state.imageBase64 } });
       }
 
@@ -697,254 +714,187 @@ Antworte ausschließlich als valides JSON-Objekt mit exakt diesen Schlüsseln:
     }
 
     function buildContextFallback(url, hostname, liveDom) {
-      const target = url || '';
+      const target = url || (state.inputMode === 'screenshot' ? 'Screenshot-Ansicht' : 'Anwendung');
       const rawInput = state.inputMode === 'text' ? $('featureTextInput').value.trim() : target;
       const combined = [
         target,
         liveDom?.title || '',
         ...(liveDom?.headings || []),
-        ...(liveDom?.navLinks || []),
+        ...(liveDom?.headerLinks || []),
+        ...(liveDom?.mainLinks || []),
+        ...(liveDom?.footerLinks || []),
         ...(liveDom?.inputs || []),
         ...(liveDom?.buttons || []),
         liveDom?.bodyText || '',
         rawInput
       ].join(' ').toLowerCase();
 
-      const hasFormsOrInputs = (liveDom?.inputs?.length || 0) > 0 || /input|form|suche|search|login|anmeld|passwort|email|registrier|eingabe/.test(combined);
-      const hasAuth = /login|anmeld|passwort|password|auth|sso|account|konto|portal|mein\./.test(combined);
-      const hasCalendarOrDates = /kalender|termin|datum|buchung|reise|urlaub|feiertag|schedule|booking|date/.test(combined);
-      const hasFileUpload = /upload|datei|file|csv|import|anhang|attachment/.test(combined);
+      const headerItems = liveDom?.headerLinks?.length
+        ? liveDom.headerLinks
+        : ['Brand / Logo & Startseiten-Link', 'Hauptnavigation (Menüpunkte)'];
+      const inputItems = liveDom?.inputs || [];
+      const buttonItems = liveDom?.buttons?.length ? liveDom.buttons : ['Primärer Submit- / Aktions-Button'];
+      const mainLinkItems = liveDom?.mainLinks || [];
+      const footerItems = liveDom?.footerLinks?.length
+        ? liveDom.footerLinks
+        : ['Impressum / About', 'Datenschutz (Privacy Policy)', 'Nutzungsbedingungen (Terms of Use)', 'Copyright-Hinweis im Footer'];
 
-      const title = liveDom?.title || (hostname ? `Website ${hostname}` : 'Analysiertes Feature');
-      const comps = liveDom && (liveDom.headings.length || liveDom.inputs.length || liveDom.buttons.length)
-        ? [
-            ...liveDom.headings.slice(0, 3).map(h => `Bereich/Überschrift: ${h}`),
-            ...liveDom.inputs.slice(0, 3).map(i => `Eingabefeld: ${i}`),
-            ...liveDom.buttons.slice(0, 2).map(b => `Aktion/Button: ${b}`)
-          ]
-        : ['Hauptnavigation & Seitenstruktur', 'Interaktive Bedienelemente', 'Responsive Layout-Anpassung', 'Fehlerbehandlung & Statusmeldungen'];
+      const title = liveDom?.title || (hostname ? `Website ${hostname}` : 'Vollständiger Seiten- & Element-Testplan');
 
-      const edgeCases = [
-        {
-          title: 'Netzwerk-Latenz, API-Fehler & Offline-Verhalten',
-          severity: 'Hoch',
-          description: `Verhalten von ${hostname || 'der Anwendung'} bei langsamer Verbindung (Slow 3G) oder HTTP-500-Antworten ohne Datenverlust.`
-        },
-        {
-          title: 'Responsive Breakpoints & Viewport-Umbruch (320px – 1920px)',
-          severity: 'Mittel',
-          description: 'Überprüfung auf überlappende Elemente, abgeschnittene Texte und horizontales Scrollen auf Mobilgeräten.'
-        }
+      const comps = [
+        ...headerItems.map(h => `[Header] ${h}`),
+        ...(liveDom?.headings || ['Hauptüberschrift (H1)']).slice(0, 3).map(h => `[Main] Überschrift: ${h}`),
+        ...inputItems.map(i => `[Main] Eingabefeld: ${i}`),
+        ...buttonItems.map(b => `[Main] Button: ${b}`),
+        ...mainLinkItems.map(l => `[Main] Link: ${l}`),
+        ...footerItems.map(f => `[Footer] ${f}`)
       ];
 
-      if (hasFormsOrInputs) {
-        edgeCases.unshift({
-          title: 'Sonderzeichen, UTF-8 (inkl. Diakritika ă, â, î, ș, ț) & XSS-Sanitizing',
-          severity: 'Hoch',
-          description: 'Verlustfreie Verarbeitung von Umlauten und rumänischen Sonderzeichen sowie Abwehr von Script-Injection in den erkannten Eingabefeldern.'
-        });
-      }
-      if (hasAuth) {
-        edgeCases.unshift({
-          title: 'Session-Ablauf & unbefugter Direktzugriff (IDOR)',
-          severity: 'Hoch',
-          description: 'Geschützte Unterseiten dürfen nach Logout oder ohne gültige Sitzung nicht direkt aufrufbar sein.'
-        });
-      }
-      if (hasCalendarOrDates) {
-        edgeCases.unshift({
-          title: 'Datums- & Feiertagslogik (DE & Rumänien)',
-          severity: 'Hoch',
-          description: 'Korrekte Berechnung von Fristen und Werktagen unter Berücksichtigung gesetzlicher Feiertage und Zeitzonen.'
-        });
-      }
-      if (hasFileUpload) {
-        edgeCases.unshift({
-          title: 'Dateigrößen-Grenzwerte (BVA) & Dateityp-Validierung',
-          severity: 'Hoch',
-          description: 'Prüfung an der exakten Maximalgröße (max, max+1 Byte) sowie Ablehnung unzulässiger Dateiendungen.'
-        });
-      }
+      const testCases = [];
+      let tcCounter = 1;
+      const nextId = () => 'TC-' + String(tcCounter++).padStart(3, '0');
 
-      const testCases = [
-        {
-          id: 'TC-001',
-          title: `Seitenaufbau, HTTPS-Erreichbarkeit & Hauptnavigation von ${hostname || 'der Seite'}`,
+      // 1. Header-Elemente einzeln testen
+      headerItems.forEach((item) => {
+        testCases.push({
+          id: nextId(),
+          title: `[Header] Navigation & Link "${item}" prüfen`,
           category: 'Positive',
           priority: 'Hoch',
-          preconditions: 'Aktueller Webbrowser ohne gecachte Fehlerzustände.',
+          preconditions: `${target} ist im Desktop- und Mobile-Browser geladen.`,
           steps: [
-            `Ziel-URL ${target} aufrufen.`,
-            `Sichtbarkeit der erkannten Hauptbereiche (${(liveDom?.headings || ['Kopfbereich', 'Hauptinhalt']).slice(0, 2).join(', ')}) prüfen.`,
-            'Browser-Konsole und Netzwerk-Tab auf HTTP-Fehler (4xx/5xx) kontrollieren.'
+            `Im Header das Element "${item}" lokalisieren und Sichtbarkeit sowie Kontrast prüfen.`,
+            `Auf "${item}" klicken bzw. per Tastatur (Tab + Enter) aktivieren.`
           ],
-          expectedResult: 'Seite lädt vollständig über HTTPS (Status 200), alle Hauptelemente sind sichtbar und die Konsole ist fehlerfrei.'
-        },
-        {
-          id: 'TC-002',
-          title: 'Interaktive Buttons, Links & Navigationselemente testen',
+          expectedResult: `Das Header-Element "${item}" ist korrekt ausgerichtet, klickbar und navigiert fehlerfrei (HTTP 200) zum zugehörigen Zielbereich.`
+        });
+      });
+
+      // 2. Main-Bereich: Eingabefelder einzeln testen (Pflichtfeld vs. Optional)
+      if (inputItems.length > 0) {
+        inputItems.forEach((field) => {
+          const isOptional = /optional/i.test(field);
+          testCases.push({
+            id: nextId(),
+            title: `[Main / Formular] ${isOptional ? 'Optionales' : 'Pflicht-'}Eingabefeld "${field}" validieren`,
+            category: isOptional ? 'Positive' : 'Negative',
+            priority: 'Hoch',
+            preconditions: `Formular auf ${target} ist sichtbar.`,
+            steps: [
+              isOptional
+                ? `Das optionale Feld "${field}" leer lassen und das Formular mit gültigen Pflichtangaben absenden.`
+                : `Das Pflichtfeld "${field}" leer lassen und das Formular absenden.`,
+              `Gültige Daten sowie Sonderzeichen/Umlaute in "${field}" eingeben.`
+            ],
+            expectedResult: isOptional
+              ? `Das Formular lässt sich ohne Eingabe in "${field}" erfolgreich absenden; bei Eingabe wird der Wert korrekt übernommen.`
+              : `Ohne Eingabe in "${field}" wird das Absenden blockiert und eine klare Validierungsmeldung direkt am Feld angezeigt.`
+          });
+        });
+      } else {
+        testCases.push({
+          id: nextId(),
+          title: '[Main] Hauptinhalt, Überschriften-Hierarchie & Lesbarkeit prüfen',
           category: 'Positive',
           priority: 'Hoch',
-          preconditions: `${target} ist vollständig geladen.`,
+          preconditions: `${target} ist geladen.`,
           steps: [
-            `Erkannte Aktionen/Buttons (${(liveDom?.buttons || ['Primäre Buttons', 'Navigationslinks']).slice(0, 3).join(', ')}) nacheinander auslösen.`,
-            'Browser-Zurück- und Vorwärts-Navigation prüfen.'
+            'Sichtbarkeit der Hauptüberschrift (H1) und aller Inhaltsblöcke im Main-Bereich prüfen.',
+            'Textumbruch und Abstände auf Desktop und Smartphone kontrollieren.'
           ],
-          expectedResult: 'Jeder Button und Link führt zur erwarteten Ansicht oder Aktion ohne tote Links (404).'
-        }
-      ];
-
-      if (hasFormsOrInputs) {
-        testCases.push(
-          {
-            id: `TC-00${testCases.length + 1}`,
-            title: 'Formular- & Eingabefeld-Validierung (Pflichtfelder & Grenzwerte)',
-            category: 'Negative',
-            priority: 'Hoch',
-            preconditions: `Eingabefelder (${(liveDom?.inputs || ['Formularfelder']).slice(0, 3).join(', ')}) sind sichtbar.`,
-            steps: [
-              'Formular bzw. Aktion mit leeren Pflichtfeldern absenden.',
-              'Überlange Zeichenketten (> 255 Zeichen) sowie führende/nachgestellte Leerzeichen eingeben.'
-            ],
-            expectedResult: 'Eindeutige, verständliche Validierungsmeldungen erscheinen direkt am betroffenen Feld; kein Absturz.'
-          },
-          {
-            id: `TC-00${testCases.length + 1}`,
-            title: 'UTF-8 Sonderzeichen, Diakritika (ă, â, î, ș, ț) & XSS-Schutz in Eingabefeldern',
-            category: 'Edge Case',
-            priority: 'Hoch',
-            preconditions: 'Eingabefeld ist fokussiert.',
-            steps: [
-              'Sonderzeichen und Diakritika ("Äöüß Ștefan Brașov Constanța") eingeben und verarbeiten.',
-              'Sicherheits-Payload ("<img src=x onerror=alert(1)>") eingeben und prüfen, ob er maskiert wird.'
-            ],
-            expectedResult: 'Alle internationalen Zeichen werden korrekt dargestellt; HTML/Script-Code wird sicher escaped.'
-          }
-        );
-      }
-
-      if (hasAuth) {
-        testCases.push({
-          id: `TC-00${testCases.length + 1}`,
-          title: 'Authentifizierung, Fehlversuche & Session-Schutz',
-          category: 'Negative',
-          priority: 'Hoch',
-          preconditions: 'Login-Bereich ist geöffnet.',
-          steps: [
-            'Anmeldung mit ungültigem Passwort versuchen.',
-            'Nach erfolgreicher Anmeldung abmelden und geschützte URL direkt erneut aufrufen.'
-          ],
-          expectedResult: 'Fehlgeschlagener Login liefert eine neutrale Fehlermeldung; nach Logout ist kein Direktzugriff möglich.'
+          expectedResult: 'Alle Hauptinhalte sind vollständig sichtbar, logisch strukturiert und ohne Überlappungen dargestellt.'
         });
       }
 
-      if (hasCalendarOrDates) {
+      // 3. Main-Bereich: Buttons einzeln testen
+      buttonItems.forEach((btnLabel) => {
         testCases.push({
-          id: `TC-00${testCases.length + 1}`,
-          title: 'Datums- & Feiertagsberechnung (Deutschland & Rumänien)',
-          category: 'Edge Case',
+          id: nextId(),
+          title: `[Main] Action-Button "${btnLabel}" (Klick, Ladezustand & Doppelklick-Schutz) testen`,
+          category: 'Positive',
           priority: 'Hoch',
-          preconditions: 'Kalender- oder Datumsauswahl ist geöffnet.',
+          preconditions: `Alle erforderlichen Eingaben für "${btnLabel}" sind vorbereitet.`,
           steps: [
-            'Datumsauswahl für reguläre Werktage sowie gesetzliche Feiertage (DE & RO, z. B. 01.01., 24.01., 03.10., 01.12.) testen.'
+            `Auf den Button "${btnLabel}" klicken.`,
+            `Verhalten bei schnellem Doppelklick auf "${btnLabel}" prüfen.`
           ],
-          expectedResult: 'Feiertage und Wochenenden werden gemäß Geschäftslogik korrekt behandelt.'
+          expectedResult: `Der Button "${btnLabel}" löst die erwartete Aktion genau einmal aus, zeigt bei Bedarf einen Ladezustand und verhindert doppelte Requests.`
         });
-      }
+      });
 
-      testCases.push(
-        {
-          id: `TC-00${testCases.length + 1}`,
-          title: 'Responsive Darstellung (Mobile 375px & Tablet 768px)',
-          category: 'UI/UX',
+      // 4. Main-Bereich: Inline-Links einzeln testen
+      mainLinkItems.forEach((linkText) => {
+        testCases.push({
+          id: nextId(),
+          title: `[Main] Content-Link "${linkText}" prüfen`,
+          category: 'Positive',
           priority: 'Mittel',
-          preconditions: 'DevTools Responsive Mode aktiv.',
+          preconditions: `${target} ist geöffnet.`,
           steps: [
-            'Ansicht auf 375x812px (Smartphone) und 768x1024px (Tablet) umschalten.',
-            'Alle Hauptfunktionen auf Touch-Bedienbarkeit und Lesbarkeit prüfen.'
+            `Im Hauptbereich auf den Link "${linkText}" klicken.`
           ],
-          expectedResult: 'Saubere Anpassung des Layouts ohne horizontales Scrollen oder abgeschnittene Buttons.'
-        },
-        {
-          id: `TC-00${testCases.length + 1}`,
-          title: 'Tastatur-Navigation & Fokus-Sichtbarkeit (Barrierefreiheit)',
-          category: 'UI/UX',
-          priority: 'Mittel',
-          preconditions: 'Seite ist geladen; Maus wird nicht verwendet.',
+          expectedResult: `Der Link "${linkText}" öffnet die korrekte Zielseite oder Sektion ohne 404-Fehler.`
+        });
+      });
+
+      // 5. Footer-Elemente & Unter-Links einzeln testen
+      footerItems.forEach((fItem) => {
+        testCases.push({
+          id: nextId(),
+          title: `[Footer] Footer-Element / Unter-Link "${fItem}" prüfen`,
+          category: 'Positive',
+          priority: /privacy|datenschutz|terms|impressum/i.test(fItem) ? 'Hoch' : 'Mittel',
+          preconditions: `Bis zum Seitenende (Footer) von ${target} scrollen.`,
           steps: [
-            'Mit Tab und Shift+Tab durch alle interaktiven Elemente navigieren.',
-            'Buttons und Links mit Enter bzw. Leertaste auslösen.'
+            `Im Footer das Element "${fItem}" auf Sichtbarkeit, Lesbarkeit und Ausrichtung prüfen.`,
+            `Falls verlinkt: "${fItem}" anklicken und Zielseite kontrollieren.`
           ],
-          expectedResult: 'Logische Tab-Reihenfolge, deutlich sichtbarer Fokusrahmen und keine Tastaturfalle.'
-        }
-      );
+          expectedResult: `Das Footer-Element "${fItem}" ist vollständig sichtbar und verweist auf die gültige, aktuelle Zielseite.`
+        });
+      });
+
+      // 6. Responsive & Tastatur-Abschlussprüfung
+      testCases.push({
+        id: nextId(),
+        title: '[Gesamtseite] Responsive Layout (Header, Main & Footer auf 375px Mobile)',
+        category: 'UI/UX',
+        priority: 'Mittel',
+        preconditions: 'Viewport auf 375x812px eingestellt.',
+        steps: [
+          'Header-Menü, Formularfelder/Buttons im Main-Bereich und mehrspaltigen Footer auf 375px prüfen.'
+        ],
+        expectedResult: 'Alle Header-, Main- und Footer-Elemente stapeln sich sauber untereinander ohne horizontales Scrollen.'
+      });
 
       return {
-        featureTitle: 'Testplan: ' + title,
+        featureTitle: 'Element-Testplan: ' + title,
         riskLevel: 'Mittel',
-        summary: `Spezifischer Testplan für ${title} (${target}) – erstellt aus den erkannten Seiten-Features, Navigation, Formularvalidierung und WCAG 2.1 AA.`,
+        summary: `Granularer Testplan für ${title} (${target}) – zerlegt in ${headerItems.length} Header-Elemente, ${inputItems.length + buttonItems.length + mainLinkItems.length} Main-Elemente und ${footerItems.length} Footer-Elemente.`,
         urlInsights: liveDom
-          ? `Live ausgelesener Titel: "${liveDom.title}". Gefundene Elemente: ${comps.join(', ')}.`
-          : `Analysierte Ziel-URL: ${target}. Fokus auf Seitenaufbau, Navigation, Eingabefelder und Barrierefreiheit.`,
+          ? `Live ausgelesene Seitenbereiche – Header: ${headerItems.length} Links | Main: ${inputItems.length} Felder, ${buttonItems.length} Buttons, ${mainLinkItems.length} Links | Footer: ${footerItems.length} Elemente.`
+          : `Strukturierter Seiten-Testplan für ${target} über Header, Main-Content, Formulare und Footer.`,
         detectedComponents: comps,
-        manualTestCases: [
-          {
-            id: 'TC-001',
-            title: 'Erreichbarkeit & Hauptnavigation von ' + (hostname || 'der Zielseite') + ' prüfen',
-            category: 'Positive',
-            priority: 'Hoch',
-            preconditions: 'Aktueller Browser mit Internetverbindung.',
-            steps: ['URL ' + target + ' aufrufen.', 'Alle sichtbaren Hauptmenüpunkte, Überschriften und Call-to-Action-Buttons prüfen.'],
-            expectedResult: 'Seite lädt über HTTPS (HTTP 200) ohne Konsolen- oder Layoutfehler; alle Hauptbereiche sind erreichbar.'
-          },
-          {
-            id: 'TC-002',
-            title: 'Eingabefelder & Formularvalidierung prüfen',
-            category: 'Negative',
-            priority: 'Hoch',
-            preconditions: 'Seite mit Eingabefeldern ist geöffnet.',
-            steps: ['Pflichtfelder leer lassen und Formular absenden.', 'Ungültige Eingaben testen und anschließend gültige Werte absenden.'],
-            expectedResult: 'Fehlende oder ungültige Eingaben werden mit klarer Fehlermeldung abgefangen; gültige Eingaben werden verarbeitet.'
-          },
-          {
-            id: 'TC-003',
-            title: 'Zugriffsschutz & Sitzungsverhalten (Session / Weiterleitungen)',
-            category: 'Negative',
-            priority: 'Hoch',
-            preconditions: 'Anwendung ist im Browser geöffnet.',
-            steps: ['Geschützte Unterseiten-URL direkt ohne Anmeldung aufrufen bzw. nach Abmeldung neu laden.'],
-            expectedResult: 'Unbefugter Direktzugriff wird blockiert und sauber auf die Start- oder Login-Seite geleitet.'
-          },
-          {
-            id: 'TC-004',
-            title: 'Responsive Mobile-Ansicht (375px) & Tastaturbedienung',
-            category: 'UI/UX',
-            priority: 'Mittel',
-            preconditions: 'Viewport auf 375x812px eingestellt.',
-            steps: ['Seite mit Tab-Taste navigieren und mobile Menüführung prüfen.'],
-            expectedResult: 'Kein horizontales Scrollen, sichtbarer Fokusrahmen auf allen interaktiven Elementen.'
-          }
-        ],
+        manualTestCases: testCases,
         automationStrategy: {
-          recommendedCoverage: `Automatisierte E2E-Tests für ${hostname || 'die Web-App'} zur Absicherung von Seitenaufbau, sichtbaren UI-Komponenten und WCAG 2.1 AA.`,
+          recommendedCoverage: `Automatisierte E2E-Prüfung aller erkannten Header-, Main- und Footer-Elemente für ${hostname || 'die Seite'} inklusive WCAG 2.1 AA.`,
           codeSnippets: {
-            playwright: `import { test, expect } from '@playwright/test';\n\ntest('prüft ${hostname || 'Website'} & erkannte Hauptelemente', async ({ page }) => {\n  await page.goto('${target}');\n  await expect(page).toHaveURL(/https/);\n  await expect(page.locator('body')).toBeVisible();\n});`,
-            cypress: `describe('${hostname || 'Website'} E2E', () => {\n  it('lädt die Seite und prüft Hauptkomponenten', () => {\n    cy.visit('${target}');\n    cy.get('body').should('be.visible');\n  });\n});`,
-            seleniumPython: `from selenium import webdriver\n\ndef test_website():\n    driver = webdriver.Chrome()\n    driver.get("${target}")\n    assert driver.title != ""\n    driver.quit()`
+            playwright: `import { test, expect } from '@playwright/test';\n\ntest('prüft Header, Main-Elemente und Footer von ${hostname || 'Website'}', async ({ page }) => {\n  await page.goto('${target}');\n  await expect(page.locator('header, nav').first()).toBeVisible();\n  await expect(page.locator('main, body').first()).toBeVisible();\n  await expect(page.locator('footer').first()).toBeVisible();\n});`,
+            cypress: `describe('${hostname || 'Website'} Element-Checks', () => {\n  it('prüft Header, Hauptbereich und Footer', () => {\n    cy.visit('${target}');\n    cy.get('header, nav').should('be.visible');\n    cy.get('footer').should('be.visible');\n  });\n});`,
+            seleniumPython: `from selenium import webdriver\nfrom selenium.webdriver.common.by import By\n\ndef test_page_sections():\n    driver = webdriver.Chrome()\n    driver.get("${target}")\n    assert len(driver.find_elements(By.TAG_NAME, "a")) > 0\n    driver.quit()`
           }
         },
         accessibilityAudit: {
-          riskRationale: 'Prüfung auf WCAG 2.1 Level AA Konformität (Tastaturbedienung, Kontraste, Formular-Labels und Screenreader-Semantik).',
+          riskRationale: 'Prüfung aller Header-, Formular- und Footer-Elemente auf WCAG 2.1 Level AA Konformität (Landmarks, Labels, Kontraste & Fokus).',
           wcagChecks: [
-            { id: 'A11Y-01', criterion: 'SC 2.1.1 Tastaturbedienbarkeit & SC 2.4.7 Fokus sichtbar', principle: 'Bedienbar', level: 'A', howToTest: 'Alle Links, Formularfelder und Buttons per Tab-Taste durchlaufen.', expectedResult: 'Jedes interaktive Element ist per Tastatur erreichbar und zeigt einen sichtbaren Fokus.' },
-            { id: 'A11Y-02', criterion: 'SC 1.4.3 Kontrast (Minimum 4.5:1)', principle: 'Wahrnehmbar', level: 'AA', howToTest: 'Kontrastverhältnis von Texten und Buttons prüfen.', expectedResult: 'Alle Texte erfüllen mindestens 4.5:1 Kontrast.' },
-            { id: 'A11Y-03', criterion: 'SC 4.1.2 Name, Rolle, Wert & SC 3.3.2 Labels', principle: 'Robust', level: 'A', howToTest: 'Buttons und Eingabefelder auf zugängliche Namen (aria-label / <label>) prüfen.', expectedResult: 'Screenreader lesen für jedes Bedienelement einen eindeutigen Namen und Typ vor.' }
+            { id: 'A11Y-01', criterion: 'SC 1.3.1 Info und Beziehungen (Header, Main & Footer Landmarks)', principle: 'Wahrnehmbar', level: 'A', howToTest: 'Semantische Struktur (<header>, <nav>, <main>, <footer>) und Überschriftenhierarchie prüfen.', expectedResult: 'Alle Seitenbereiche sind als eindeutige ARIA-/HTML5-Landmarks für Screenreader erkennbar.' },
+            { id: 'A11Y-02', criterion: 'SC 3.3.2 Beschriftungen (Labels) & Pflichtfeld-Kennzeichnung', principle: 'Verständlich', level: 'A', howToTest: 'Jedes Eingabefeld im Main-Bereich auf ein verknüpftes Label und Kennzeichnung optionaler/pflichtiger Felder prüfen.', expectedResult: 'Jedes Formularfeld besitzt eine klare Beschriftung.' },
+            { id: 'A11Y-03', criterion: 'SC 2.1.1 Tastaturbedienbarkeit & SC 2.4.7 Fokus sichtbar', principle: 'Bedienbar', level: 'A', howToTest: 'Vom Header über das Formular bis zum letzten Footer-Link per Tab-Taste navigieren.', expectedResult: 'Alle Links und Buttons sind per Tastatur erreichbar und zeigen einen sichtbaren Fokusrahmen.' }
           ],
-          automatedA11yCode: `import { test, expect } from '@playwright/test';\nimport AxeBuilder from '@axe-core/playwright';\n\ntest('WCAG 2.1 AA Audit für ${target}', async ({ page }) => {\n  await page.goto('${target}');\n  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();\n  expect(results.violations).toEqual([]);\n});`
+          automatedA11yCode: `import { test, expect } from '@playwright/test';\nimport AxeBuilder from '@axe-core/playwright';\n\ntest('WCAG 2.1 AA Audit (Header, Main & Footer)', async ({ page }) => {\n  await page.goto('${target}');\n  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();\n  expect(results.violations).toEqual([]);\n});`
         },
         toolRecommendations: [
-          { name: 'Playwright + @axe-core/playwright', category: 'E2E & Barrierefreiheit', suitabilityScore: 96, reasoning: 'Ideal für moderne Web-UIs inklusive automatisierter WCAG-2.1-AA-Prüfung.' },
-          { name: 'Cypress', category: 'Frontend E2E', suitabilityScore: 88, reasoning: 'Sehr starkes interaktives Debugging direkt im Browser.' }
+          { name: 'Playwright + @axe-core/playwright', category: 'E2E & Barrierefreiheit', suitabilityScore: 96, reasoning: 'Prüft Header-, Formular- und Footer-Links sowie WCAG 2.1 AA in einem Durchlauf.' },
+          { name: 'Cypress', category: 'Frontend E2E', suitabilityScore: 88, reasoning: 'Ideal für visuelle Schritt-für-Schritt-Prüfung aller UI-Komponenten.' }
         ]
       };
     }
